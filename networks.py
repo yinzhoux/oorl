@@ -42,3 +42,33 @@ class Critic(nn.Module):
 
     def forward(self, observation, action):
         return self.net(torch.cat([observation, action], dim=1))
+
+
+class TwinCritic(nn.Module):
+    def __init__(
+        self,
+        observation_example,
+        action_example,
+        activation = nn.GELU,
+        hidden_dims: Tuple[int] = [256, 256],
+        mode: str = 'min' # or `mean`
+    ):
+        super().__init__()
+
+        self.critic1 = Critic(observation_example, action_example, activation, hidden_dims)
+        self.critic2 = Critic(observation_example, action_example, activation, hidden_dims)
+        self.mode = mode
+
+        self.last_q1 = None
+        self.last_q2 = None
+
+    def forward(self, observation, action):
+        self.last_q1 = self.critic1(observation, action)
+        self.last_q2 = self.critic2(observation, action)
+
+        twinkle = torch.cat([self.last_q1, self.last_q2], dim=1)
+
+        if self.mode == "min":
+            return torch.min(twinkle, dim=1, keepdim=True).values
+        elif self.mode == "mean":
+            return torch.mean(twinkle, dim=1, keepdim=True)

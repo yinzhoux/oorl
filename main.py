@@ -1,19 +1,21 @@
+import datetime
 import tqdm
 from dataclasses import dataclass
 import gymnasium as gym
 import wandb
 
 from buffer import Buffer
-from ddpg import DDPGConfig, DDPG
+from algos import choose_algo
 
 
 @dataclass
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    run_name: str = 'ddpg_Ant-v5'
-
+    algo_name: str = 'td3'
     task_name: str = 'Ant-v5'
+
+    run_name: str = 'test' # overrides to {algo_name}_{task_name} when training.
 
     total_frames: int = 10000000
     rev_utd_ratio: int = 1 # env frames per policy update
@@ -29,9 +31,12 @@ class TrainConfig:
 
 def main():
     train_cfg = TrainConfig()
-    ddpg_cfg = DDPGConfig()
-
+    algo = choose_algo(train_cfg.algo_name)
+    algo_cfg = algo.AlgoConfig()
     env = gym.make(id=train_cfg.task_name)
+
+    train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
+
     buffer = Buffer(
         env.observation_space.sample(), 
         env.action_space.sample(), 
@@ -39,10 +44,10 @@ def main():
         buffer_device = train_cfg.buffer_device,
         train_device = train_cfg.train_device
     )
-    ddpg_agent = DDPG(
+    agent = algo.Agent(
         env.observation_space.sample(), 
         env.action_space.sample(), 
-        ddpg_cfg, 
+        algo_cfg, 
         device=train_cfg.train_device
     )
 
@@ -72,7 +77,7 @@ def main():
     for i in pbar:
         infos = {}
         # online rollout
-        action = ddpg_agent.get_rollout_policy()(observation).cpu().numpy()
+        action = agent.get_rollout_policy()(observation).cpu().numpy()
         next_observation, reward, terminated, truncated, info = env.step(action)
         done = terminated or truncated
         buffer.append(observation, action, next_observation, reward, terminated, truncated)
@@ -92,7 +97,7 @@ def main():
         # online update
         if buffer._curr_size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
             update_cnt += 1
-            info = ddpg_agent.update(buffer.sample(train_cfg.batch_size))
+            info = agent.update(buffer.sample(train_cfg.batch_size))
             if update_cnt % train_cfg.log_freq == 1:
                 infos.update(info)
 

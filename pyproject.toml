@@ -1,7 +1,14 @@
 [project]
 name = "oorl"
 version = "0.1.0"
-description = "Add your description here"
+description = "Offline-to-online RL practice"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "gymnasium[mujoco]",
+    "numpy",
+    "ogbench",
+    "torch",
+    "tqdm",
+    "wandb",
+]

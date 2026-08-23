@@ -4,7 +4,7 @@ import torch.nn as nn
 import numpy as np
 from dataclasses import dataclass
 
-from networks import DeterministedActor, Critic
+from networks import DeterministicActor, Critic
 
 @dataclass
 class AlgoConfig:
@@ -37,7 +37,7 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
-        self.actor = DeterministedActor(
+        self.actor = DeterministicActor(
             action_example=action_example,
             observation_example=observation_example,
             post_process_module=cfg.actor_post_process,

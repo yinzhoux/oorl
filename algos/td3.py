@@ -12,7 +12,7 @@ import torch.nn as nn
 import numpy as np
 from dataclasses import dataclass
 
-from networks import DeterministedActor, TwinCritic
+from networks import DeterministicActor, TwinCritic
 
 @dataclass
 class AlgoConfig:
@@ -36,7 +36,7 @@ class AlgoConfig:
     c: float = 0.1
 
     actor_hidden_dims = [256, 256]
-    actor_post_process = None # None or `torch.tanh`
+    actor_post_process = torch.tanh # None or `torch.tanh`
 
     action_clamp: bool = False
     action_low: float = 0.0
@@ -57,7 +57,7 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
-        self.actor = DeterministedActor(
+        self.actor = DeterministicActor(
             action_example=action_example,
             observation_example=observation_example,
             post_process_module=cfg.actor_post_process,
@@ -137,7 +137,7 @@ class Agent:
 
         infos.update({
             "train/critic_loss": critic_loss.detach().item(),
-            "train/batch_mean_action": batch["actions"].mean().detach().item(),
+            "train/batch_mean_abs_action": batch["actions"].abs().mean().detach().item(),
             "train/batch_mean_reward": batch["rewards"].mean().detach().item(),
         })
 

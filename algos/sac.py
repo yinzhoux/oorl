@@ -1,0 +1,155 @@
+"""
+SAC:
+    1. Stochastic actor.
+    2. Entropy regularization.
+    3. Actor update with twin Q instead of q1 only.
+    4. rsample trick.
+"""
+
+
+import copy
+import torch
+import torch.nn as nn
+import numpy as np
+from dataclasses import dataclass
+
+from torch.utils import deterministic
+
+from networks import StochasticActor, TwinCritic
+
+@dataclass
+class AlgoConfig:
+    name: str = "sac"
+    gamma: float = 0.99
+    tau: float = 0.005
+    actor_lr: float = 3e-4
+    critic_lr: float = 3e-4
+    alpha: float = 0.1
+
+    activation = nn.GELU
+
+    # policy update delayed trick.(usually off in SAC)
+    actor_delayed: int = 1
+
+    actor_hidden_dims = [256, 256]
+    actor_post_process = torch.tanh # None or `torch.tanh`
+
+    critic_hidden_dims = [256, 256]
+    # clipped double Q trick.
+    critic_mode: str = "min" # or mean 
+
+
+class Agent:
+    def __init__(
+        self, 
+        observation_example,
+        action_example,
+        cfg: AlgoConfig,
+        device: str = "cpu"
+    ):
+        self.cfg = cfg
+        self.device = device
+        self.actor = StochasticActor(
+            action_example=action_example,
+            observation_example=observation_example,
+            post_process_module=cfg.actor_post_process,
+            activation=cfg.activation,
+            hidden_dims=cfg.actor_hidden_dims
+        ).to(device)
+
+        self.critic = TwinCritic(
+            observation_example=observation_example,
+            action_example=action_example,
+            activation=cfg.activation,
+            hidden_dims=cfg.critic_hidden_dims,
+            mode=cfg.critic_mode
+        ).to(device)
+        self.critic_target = copy.deepcopy(self.critic).to(device)
+
+        self.actor_optimizer = torch.optim.Adam(params=[
+            {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
+        ])
+        self.critic_optimizer = torch.optim.Adam(params=[
+            {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
+        ])
+
+        self._critic_update = 0
+
+
+    def _action(self, observation, a_low: float = 0.0, a_high: float = 0.0):
+        """
+        For rollout.
+        """
+        action, _ = self.actor(observation)
+        if a_low < a_high:
+            clipped_action = torch.clamp(action, min=a_low, max=a_high)
+            return clipped_action
+        else:
+            return action
+
+
+    def compute_target(self, batch):
+        with torch.no_grad():
+            next_actions, log_probs = self.actor(batch["next_observations"])
+        next_values = self.critic_target(batch["next_observations"], next_actions)
+        target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.cfg.alpha * log_probs)
+        return target
+
+
+    def critic_loss(self, batch):
+        with torch.no_grad():
+            target = self.compute_target(batch)
+        pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
+        pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
+        loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
+        return loss
+
+
+    def actor_loss(self, batch):
+        action, log_probs = self.actor(batch["observations"])
+        loss = -self.critic(batch["observations"], action).mean() + self.cfg.alpha * log_probs.mean()
+        return loss
+
+
+    def update(self, batch):
+        infos = {}
+        self._critic_update += 1
+
+        critic_loss = self.critic_loss(batch)
+        self.critic_optimizer.zero_grad()
+        critic_loss.backward()
+        self.critic_optimizer.step()
+
+        infos.update({
+            "train/critic_loss": critic_loss.detach().item(),
+            "train/batch_mean_abs_action": batch["actions"].abs().mean().detach().item(),
+            "train/batch_mean_reward": batch["rewards"].mean().detach().item(),
+        })
+
+        if self._critic_update % self.cfg.actor_delayed == 0:
+            actor_loss = self.actor_loss(batch)
+            self.actor_optimizer.zero_grad()
+            actor_loss.backward()
+            self.actor_optimizer.step()
+
+            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+
+            infos.update({
+                "train/actor_loss": actor_loss.detach().item()
+            })
+
+        return infos
+
+
+    def get_rollout_policy(self, explore=True):
+        def func(observation):
+            if isinstance(observation, np.ndarray):
+                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+            with torch.no_grad():
+                if explore:
+                    return self._action(observation)
+                else:
+                    action = self.actor(observation, deterministic=True)
+                    return action
+        return func

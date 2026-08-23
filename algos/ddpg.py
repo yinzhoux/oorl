@@ -107,7 +107,6 @@ class Agent:
         
         infos.update({
             "train/critic_loss": critic_loss.detach().item(),
-            "train/actor_loss": actor_loss.detach().item(),
             "train/batch_mean_action": batch["actions"].mean().detach().item(),
             "train/batch_mean_reward": batch["rewards"].mean().detach().item(),
         })
@@ -127,10 +126,13 @@ class Agent:
         return infos
 
 
-    def get_rollout_policy(self):
+    def get_rollout_policy(self, explore=True):
         def func(observation):
             if isinstance(observation, np.ndarray):
                 observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
             with torch.no_grad():
-                return self._action(observation, self.cfg.epsilon) # Exploration noise
+                if explore:
+                    return self._action(observation, self.cfg.epsilon) # Exploration noise
+                else:
+                    return self._action(observation)
         return func

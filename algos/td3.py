@@ -2,7 +2,7 @@
 Standard TD3 algorithm:
     1. Twin Q networks.
     2. Target action smoothing.
-    3. policy delayed update.
+    3. policy delayed update(actor and two target networks).
 """
 
 
@@ -115,13 +115,14 @@ class Agent:
     def critic_loss(self, batch):
         with torch.no_grad():
             target = self.compute_target(batch)
-        pred = self.critic(batch["observations"], batch["actions"])
-        loss = nn.functional.mse_loss(pred, target)
+        pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
+        pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
+        loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
         return loss
 
 
     def actor_loss(self, batch):
-        loss = -self.critic(batch["observations"], self.actor(batch["observations"])).mean()
+        loss = -self.critic.critic1(batch["observations"], self.actor(batch["observations"])).mean()
         return loss
 
 
@@ -133,9 +134,6 @@ class Agent:
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         self.critic_optimizer.step()
-
-        for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
-            param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
 
         infos.update({
             "train/critic_loss": critic_loss.detach().item(),
@@ -149,16 +147,22 @@ class Agent:
             actor_loss.backward()
             self.actor_optimizer.step()
 
+            for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
+
             for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
                 param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
         return infos
 
 
-    def get_rollout_policy(self):
+    def get_rollout_policy(self, explore=True):
         def func(observation):
             if isinstance(observation, np.ndarray):
                 observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
             with torch.no_grad():
-                return self._action(observation, self.cfg.epsilon)
+                if explore:
+                    return self._action(observation, self.cfg.epsilon)
+                else:
+                    return self._action(observation)
         return func

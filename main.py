@@ -7,6 +7,7 @@ import wandb
 from buffer import Buffer
 from algos import choose_algo
 
+from train_utils import eval
 
 @dataclass
 class TrainConfig:
@@ -14,6 +15,7 @@ class TrainConfig:
     project: str = 'oorl'
     algo_name: str = 'td3'
     task_name: str = 'Ant-v5'
+    max_episode_length: int = 1000
 
     run_name: str = 'test' # overrides to {algo_name}_{task_name} when training.
 
@@ -24,7 +26,7 @@ class TrainConfig:
     buffer_size: int = 1000000
 
     log_freq: int = 1000 # policy update times
-    eval_freq: int = 1000 # policy update times
+    eval_freq: int = 10000 # policy update times
 
     buffer_device: str = 'cpu'
     train_device: str = 'cuda'
@@ -33,7 +35,8 @@ def main():
     train_cfg = TrainConfig()
     algo = choose_algo(train_cfg.algo_name)
     algo_cfg = algo.AlgoConfig()
-    env = gym.make(id=train_cfg.task_name)
+    env = gym.make(id=train_cfg.task_name, max_episode_steps=train_cfg.max_episode_length)
+    eval_env = gym.make(id=train_cfg.task_name, max_episode_steps=train_cfg.max_episode_length)
 
     train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
 
@@ -98,16 +101,17 @@ def main():
         if buffer._curr_size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
             update_cnt += 1
             info = agent.update(buffer.sample(train_cfg.batch_size))
-            if update_cnt % train_cfg.log_freq == 1:
+            if update_cnt % train_cfg.log_freq == 0:
                 infos.update(info)
+
+        # eval
+        if update_cnt > 0 and update_cnt % train_cfg.eval_freq == 0:
+            info = eval(eval_env, agent.get_rollout_policy(explore=False))
+            infos.update(info)
 
         # log
         if len(infos) != 0:
             run.log(data=infos, step=i)
-
-        # eval
-        if update_cnt % train_cfg.eval_freq == 1:
-            pass
 
     run.finish()
 

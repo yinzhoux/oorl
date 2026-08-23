@@ -1,3 +1,14 @@
+import torch
+
+
+def scalar(x):
+    return x.detach() if torch.is_tensor(x) else x
+
+
+def as_log_dict(info: dict) -> dict:
+    return {k: (v.item() if torch.is_tensor(v) else v) for k, v in info.items()}
+
+
 def eval(env, eval_policy, episode_cnt: int = 10):
     observation, info = env.reset()
     cnt = 0

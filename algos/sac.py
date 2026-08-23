@@ -3,7 +3,7 @@ SAC:
     1. Stochastic actor.
     2. Entropy regularization.
     3. Actor update with twin Q instead of q1 only.
-    4. rsample trick.
+    4. Rsample trick.
 """
 
 
@@ -13,9 +13,8 @@ import torch.nn as nn
 import numpy as np
 from dataclasses import dataclass
 
-from torch.utils import deterministic
-
 from networks import StochasticActor, TwinCritic
+from train_utils import as_log_dict, scalar
 
 @dataclass
 class AlgoConfig:
@@ -91,43 +90,58 @@ class Agent:
     def compute_target(self, batch):
         with torch.no_grad():
             next_actions, log_probs = self.actor(batch["next_observations"])
-        next_values = self.critic_target(batch["next_observations"], next_actions)
-        target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.cfg.alpha * log_probs)
-        return target
+            next_values = self.critic_target(batch["next_observations"], next_actions)
+            target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.cfg.alpha * log_probs)
+        return target, next_values, log_probs
 
 
     def critic_loss(self, batch):
         with torch.no_grad():
-            target = self.compute_target(batch)
+            target, next_values, next_log_probs = self.compute_target(batch)
         pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
         pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
         loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
-        return loss
+        info = {
+            "train/critic_loss": scalar(loss),
+            "train/q1": scalar(pred_q1.mean()),
+            "train/q2": scalar(pred_q2.mean()),
+            "train/q_target": scalar(target.mean()),
+            "train/td_error": scalar((pred_q1 - target).abs().mean()),
+            "train/next_q": scalar(next_values.mean()),
+            "train/next_log_prob": scalar(next_log_probs.mean()),
+            "train/batch_mean_abs_action": scalar(batch["actions"].abs().mean()),
+            "train/batch_mean_reward": scalar(batch["rewards"].mean()),
+        }
+        return loss, info
 
 
     def actor_loss(self, batch):
         action, log_probs = self.actor(batch["observations"])
-        loss = -self.critic(batch["observations"], action).mean() + self.cfg.alpha * log_probs.mean()
-        return loss
+        q = self.critic(batch["observations"], action)
+        loss = -q.mean() + self.cfg.alpha * log_probs.mean()
+        info = {
+            "train/actor_loss": scalar(loss),
+            "train/log_prob": scalar(log_probs.mean()),
+            "train/entropy": scalar((-log_probs).mean()),
+            "train/q": scalar(q.mean()),
+            "train/policy_abs_action": scalar(action.abs().mean()),
+            "train/alpha": self.cfg.alpha,
+        }
+        return loss, info
 
 
     def update(self, batch):
         infos = {}
         self._critic_update += 1
 
-        critic_loss = self.critic_loss(batch)
+        critic_loss, critic_info = self.critic_loss(batch)
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         self.critic_optimizer.step()
-
-        infos.update({
-            "train/critic_loss": critic_loss.detach().item(),
-            "train/batch_mean_abs_action": batch["actions"].abs().mean().detach().item(),
-            "train/batch_mean_reward": batch["rewards"].mean().detach().item(),
-        })
+        infos.update(critic_info)
 
         if self._critic_update % self.cfg.actor_delayed == 0:
-            actor_loss = self.actor_loss(batch)
+            actor_loss, actor_info = self.actor_loss(batch)
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
             self.actor_optimizer.step()
@@ -135,11 +149,9 @@ class Agent:
             for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
                 param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
-            infos.update({
-                "train/actor_loss": actor_loss.detach().item()
-            })
+            infos.update(actor_info)
 
-        return infos
+        return as_log_dict(infos)
 
 
     def get_rollout_policy(self, explore=True):

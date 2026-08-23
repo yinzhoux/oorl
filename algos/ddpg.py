@@ -5,6 +5,7 @@ import numpy as np
 from dataclasses import dataclass
 
 from networks import DeterministicActor, Critic
+from train_utils import as_log_dict, scalar
 
 @dataclass
 class AlgoConfig:
@@ -78,40 +79,52 @@ class Agent:
         next_actions = self.actor_target(batch["next_observations"])
         next_values = self.critic_target(batch["next_observations"], next_actions)
         target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * next_values
-        return target
+        return target, next_values, next_actions
     
 
     def critic_loss(self, batch):
         with torch.no_grad():
-            target = self.compute_target(batch)
+            target, next_values, next_actions = self.compute_target(batch)
         pred = self.critic(batch["observations"], batch["actions"])
         loss = nn.functional.mse_loss(pred, target)
-        return loss
+        info = {
+            "train/critic_loss": scalar(loss),
+            "train/q": scalar(pred.mean()),
+            "train/q_target": scalar(target.mean()),
+            "train/td_error": scalar((pred - target).abs().mean()),
+            "train/next_q": scalar(next_values.mean()),
+            "train/next_abs_action": scalar(next_actions.abs().mean()),
+            "train/batch_mean_abs_action": scalar(batch["actions"].abs().mean()),
+            "train/batch_mean_reward": scalar(batch["rewards"].mean()),
+        }
+        return loss, info
 
 
     def actor_loss(self, batch):
-        loss = -self.critic(batch["observations"], self.actor(batch["observations"])).mean()
-        return loss
+        action = self.actor(batch["observations"])
+        q = self.critic(batch["observations"], action)
+        loss = -q.mean()
+        info = {
+            "train/actor_loss": scalar(loss),
+            "train/q_pi": scalar(q.mean()),
+            "train/policy_abs_action": scalar(action.abs().mean()),
+        }
+        return loss, info
 
 
     def update(self, batch):
         infos = {}
         
-        critic_loss = self.critic_loss(batch)
+        critic_loss, critic_info = self.critic_loss(batch)
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         self.critic_optimizer.step()
+        infos.update(critic_info)
         
         for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
             param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
-        
-        infos.update({
-            "train/critic_loss": critic_loss.detach().item(),
-            "train/batch_mean_action": batch["actions"].mean().detach().item(),
-            "train/batch_mean_reward": batch["rewards"].mean().detach().item(),
-        })
 
-        actor_loss = self.actor_loss(batch)
+        actor_loss, actor_info = self.actor_loss(batch)
         self.actor_optimizer.zero_grad()
         actor_loss.backward()
         self.actor_optimizer.step()
@@ -119,11 +132,8 @@ class Agent:
         for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
             param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
-        infos.update({
-            "train/actor_loss": actor_loss.detach().item()
-        })
-
-        return infos
+        infos.update(actor_info)
+        return as_log_dict(infos)
 
 
     def get_rollout_policy(self, explore=True):

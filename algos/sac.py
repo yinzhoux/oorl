@@ -23,7 +23,10 @@ class AlgoConfig:
     tau: float = 0.005
     actor_lr: float = 3e-4
     critic_lr: float = 3e-4
-    alpha: float = 0.1
+
+    log_alpha_init: float = 0
+    auto_alpha: bool = True
+    log_alpha_lr: float = 3e-4
 
     activation = nn.GELU
 
@@ -63,6 +66,28 @@ class Agent:
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)
+
+        if self.cfg.auto_alpha:
+            self.entropy_target = -action_example.shape[-1]
+            self.log_alpha = torch.tensor(
+                self.cfg.log_alpha_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=True
+            )
+            self.log_alpha_optimizer = torch.optim.Adam(
+                params=[
+                    {"params": [self.log_alpha], "lr": self.cfg.log_alpha_lr}
+                ]
+            )
+        else:
+            self.log_alpha = torch.tensor(
+                self.cfg.log_alpha_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=False
+            )
+
         self.critic_target = copy.deepcopy(self.critic).to(device)
 
         self.actor_optimizer = torch.optim.Adam(params=[
@@ -91,7 +116,7 @@ class Agent:
         with torch.no_grad():
             next_actions, log_probs = self.actor(batch["next_observations"])
             next_values = self.critic_target(batch["next_observations"], next_actions)
-            target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.cfg.alpha * log_probs)
+            target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.alpha * log_probs)
         return target, next_values, log_probs
 
 
@@ -118,16 +143,30 @@ class Agent:
     def actor_loss(self, batch):
         action, log_probs = self.actor(batch["observations"])
         q = self.critic(batch["observations"], action)
-        loss = -q.mean() + self.cfg.alpha * log_probs.mean()
+        loss = -q.mean() + self.alpha.detach() * log_probs.mean()
         info = {
             "train/actor_loss": scalar(loss),
             "train/log_prob": scalar(log_probs.mean()),
             "train/entropy": scalar((-log_probs).mean()),
             "train/q": scalar(q.mean()),
             "train/policy_abs_action": scalar(action.abs().mean()),
-            "train/alpha": self.cfg.alpha,
+            "train/alpha": scalar(self.alpha),
         }
-        return loss, info
+        return loss, info, log_probs
+
+
+    @property
+    def alpha(self):
+        return self.log_alpha.exp()
+
+
+    def log_alpha_loss(self, log_probs):
+        loss = -(self.alpha * (log_probs.detach() + self.entropy_target)).mean()
+        infos = {
+            "train/log_alpha_loss": scalar(loss),
+            "train/entropy_target": self.entropy_target,
+        }
+        return loss, infos
 
 
     def update(self, batch):
@@ -141,15 +180,21 @@ class Agent:
         infos.update(critic_info)
 
         if self._critic_update % self.cfg.actor_delayed == 0:
-            actor_loss, actor_info = self.actor_loss(batch)
+            actor_loss, actor_info, log_probs = self.actor_loss(batch)
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
             self.actor_optimizer.step()
+            infos.update(actor_info)
+
+            if self.cfg.auto_alpha:
+                log_alpha_loss, log_alpha_info = self.log_alpha_loss(log_probs)
+                self.log_alpha_optimizer.zero_grad()
+                log_alpha_loss.backward()
+                self.log_alpha_optimizer.step()
+                infos.update(log_alpha_info)
 
             for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
                 param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
-
-            infos.update(actor_info)
 
         return as_log_dict(infos)
 

@@ -24,7 +24,7 @@ class AlgoConfig:
     actor_lr: float = 3e-4
     critic_lr: float = 3e-4
 
-    log_alpha_init: float = float(np.log(0.1))
+    log_alpha_init: float = 0
     auto_alpha: bool = True
     log_alpha_lr: float = 3e-4
 
@@ -68,7 +68,7 @@ class Agent:
         ).to(device)
 
         if self.cfg.auto_alpha:
-            self.entropy_target = -0.5 * action_example.shape[-1]
+            self.entropy_target = -action_example.shape[-1]
             self.log_alpha = torch.tensor(
                 self.cfg.log_alpha_init,
                 dtype=torch.float32,

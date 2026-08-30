@@ -13,7 +13,7 @@ from train_utils import eval
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'ddpg'
+    algo_name: str = 'sac'
     task_name: str = 'Ant-v5'
     max_episode_length: int = 1000
 

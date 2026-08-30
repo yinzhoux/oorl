@@ -106,7 +106,11 @@ def main():
 
         # eval
         if update_cnt > 0 and update_cnt % train_cfg.eval_freq == 0:
-            info = eval(eval_env, agent.get_rollout_policy(explore=False))
+            info = eval(
+                eval_env,
+                agent.get_rollout_policy(explore=False),
+                metric="return",
+            )
             infos.update(info)
 
         # log

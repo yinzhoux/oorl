@@ -1,6 +1,8 @@
 # Benchmark
 
-Empty cells = not run yet. Task names and rewards: [environment.md](environment.md).
+Fill `eval/score`. OGBench = success rate. Minari = episode return. Horizon is the official env `max_episode_steps`.
+
+Task names and rewards: [environment.md](environment.md).
 
 Official catalogs:
 

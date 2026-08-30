@@ -13,12 +13,11 @@ from train_utils import eval
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'bcq'
-    suite: str = 'ogbench'  # ogbench | minari
-    task_name: str = 'scene-play-singletask-v0'
-    # suite: str = 'minari'
-    # task_name: str = 'mujoco/halfcheetah/medium-v0'
-    max_episode_length: int = 1000
+    algo_name: str = 'td3'
+    # suite: str = 'ogbench'  # ogbench | minari
+    # task_name: str = 'scene-play-singletask-v0'
+    suite: str = 'minari'
+    task_name: str = 'mujoco/halfcheetah/medium-v0'
     dataset_dir: str = './.ogbench'  # ogbench only; minari uses ~/.minari
 
     run_name: str = 'test' # overrides to {algo_name}_{task_name} when training.
@@ -61,19 +60,18 @@ def sample_batch(dataset, batch_size: int, device: str):
     }
 
 
-def _load_ogbench(task_name: str, dataset_dir: str, max_episode_steps: int):
+def _load_ogbench(task_name: str, dataset_dir: str):
     import ogbench
 
+    # Horizon comes from the registered env (do not override).
     env, train_dataset, _val_dataset = ogbench.make_env_and_datasets(
         task_name,
         dataset_dir=dataset_dir,
         compact_dataset=False,
-        max_episode_steps=max_episode_steps,
     )
     eval_env = ogbench.make_env_and_datasets(
         task_name,
         env_only=True,
-        max_episode_steps=max_episode_steps,
     )
     return env, eval_env, train_dataset
 
@@ -182,7 +180,6 @@ def make_offline_env(train_cfg: TrainConfig):
         env, eval_env, train_dataset = _load_ogbench(
             train_cfg.task_name,
             train_cfg.dataset_dir,
-            train_cfg.max_episode_length,
         )
     elif train_cfg.suite == "minari":
         env, eval_env, train_dataset = _load_minari(train_cfg.task_name)
@@ -234,6 +231,7 @@ def main():
                 eval_env,
                 agent.get_rollout_policy(explore=False),
                 episode_cnt=train_cfg.eval_episodes,
+                metric="success_rate" if train_cfg.suite == "ogbench" else "return",
             )
             infos.update(info)
 

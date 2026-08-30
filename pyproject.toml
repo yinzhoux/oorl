@@ -12,3 +12,9 @@ dependencies = [
     "tqdm",
     "wandb",
 ]
+
+[project.optional-dependencies]
+minari = [
+    "minari",
+    "gymnasium-robotics",
+]

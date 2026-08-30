@@ -1,5 +1,9 @@
 """
-BCQ.
+BCQ (Batch-Constrained Q-learning).
+    1. Conditional VAE models the behavior policy.
+    2. Perturbation net residual-adjusts VAE actions, clipped by phi.
+    3. Target = r + gamma * max_{a' ~ VAE, perturbed} Q_target(s', a').
+    4. Soft clipped double-Q (lambda mix of min/max).
 """
 
 
@@ -11,8 +15,8 @@ from dataclasses import dataclass
 
 from networks import TwinCritic
 from train_utils import as_log_dict, scalar
-from modules.vae import ConditionalVAE
 from network_utils import make_mlp
+from .modules.vae import ConditionalVAE
 
 
 @dataclass
@@ -21,16 +25,8 @@ class AlgoConfig:
     gamma: float = 0.99
     tau: float = 0.005
     critic_lr: float = 3e-4
-    epsilon: float = 0.1
 
     activation = nn.GELU
-
-    # target action smoothing trick. (ref: https://spinningup.openai.com/en/latest/algorithms/td3.html#:~:text=First%3A%20target,actions%20are%20thus)
-    target_action_smoothing: bool = True
-    # target action noise = clip(epsilon, -c, c), epsilon ~ N(0, sigma)
-    # target action       = clip(mu(obs) + noise, a_low, a_high), where clipping is optional
-    sigma: float = 0.1
-    c: float = 0.1
 
     action_clamp: bool = False
     action_low: float = 0.0
@@ -39,6 +35,8 @@ class AlgoConfig:
     critic_hidden_dims = [256, 256]
     # clipped double Q trick. (ref: https://spinningup.openai.com/en/latest/algorithms/td3.html#:~:text=Next%3A%20clipped%20double%2DQ%20learning.)
     critic_mode: str = "min" # or mean (standard TD3 uses `min`).
+    # BCQ soft clipped double-Q: lambda * min(Q1,Q2) + (1-lambda) * max(Q1,Q2)
+    lmbda: float = 0.75
 
     # Conditional VAE cfg
     cvae_hidden_dims = [256, 256]
@@ -48,6 +46,10 @@ class AlgoConfig:
     purturb_hidden_dims = [256, 256]
     purturb_lr: float = 1e-5
     purturb_max: float = 0.05
+
+    # n VAE actions for critic target / eval argmax
+    sample_nums: int = 10
+    eval_sample_nums: int = 100
 
 
 class Agent:
@@ -69,14 +71,18 @@ class Agent:
             latent_dim=self.act_dim * 2,
             hidden_dims=cfg.cvae_hidden_dims,
             beta=cfg.cvae_beta
-        )
+        ).to(device)
 
         self.perturb_net = PurturbNet(
             self.obs_dim,
             self.act_dim,
             cfg.purturb_hidden_dims,
-            cfg.purturb_max
-        )
+            cfg.purturb_max,
+            activation=cfg.activation,
+            action_low=cfg.action_low,
+            action_high=cfg.action_high,
+            action_clamp=cfg.action_clamp,
+        ).to(device)
 
         self.critic = TwinCritic(
             observation_example=observation_example,
@@ -90,7 +96,7 @@ class Agent:
         self.critic_target = copy.deepcopy(self.critic).to(device)
 
         self.purturb_optimizer = torch.optim.Adam(params=[
-            {"params": self.perturb_net.parameters(), "lr": self.cfg.actor_lr},
+            {"params": self.perturb_net.parameters(), "lr": self.cfg.purturb_lr},
         ])
         self.critic_optimizer = torch.optim.Adam(params=[
             {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
@@ -103,15 +109,44 @@ class Agent:
         self._critic_update = 0
 
 
+    def _clamp_action(self, action):
+        if self.cfg.action_clamp and self.cfg.action_low < self.cfg.action_high:
+            return torch.clamp(action, min=self.cfg.action_low, max=self.cfg.action_high)
+        return action
+
+
+    def _soft_update(self, src, tgt):
+        for param, param_target in zip(src.parameters(), tgt.parameters()):
+            param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
+
+
+    def sample_actions(self, observation, sample_nums: int = 10):
+        """
+        Sample `sample_nums` VAE actions per obs.
+        observation: (B, obs_dim)
+        returns obs_n (B*n, obs_dim), actions (B*n, act_dim)
+        """
+        obs_n = observation.repeat_interleave(sample_nums, dim=0)
+        actions = self.cvae.sample(obs_n)
+        actions = self._clamp_action(actions)
+        return obs_n, actions
+
+
     def compute_target(self, batch):
-        next_actions = self.actor_target(batch["next_observations"])
+        next_obs = batch["next_observations"]
+        B = next_obs.shape[0]
+        n = self.cfg.sample_nums
 
-        if self.cfg.target_action_smoothing:
-            noise = torch.randn_like(next_actions) * self.cfg.sigma
-            noise = torch.clamp(noise, min=-self.cfg.c, max=self.cfg.c)
-            next_actions += noise
+        next_obs_n, next_actions = self.sample_actions(next_obs, n)
+        next_actions = self.purturb_target(next_obs_n, next_actions)
+        next_actions = self._clamp_action(next_actions)
 
-        next_values = self.critic_target(batch["next_observations"], next_actions)
+        q1 = self.critic_target.critic1(next_obs_n, next_actions)
+        q2 = self.critic_target.critic2(next_obs_n, next_actions)
+        # soft clipped double-Q
+        mixed = self.cfg.lmbda * torch.min(q1, q2) + (1.0 - self.cfg.lmbda) * torch.max(q1, q2)
+        next_values = mixed.reshape(B, n, 1).max(dim=1).values
+
         target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * next_values
         return target, next_values, next_actions
     
@@ -136,29 +171,21 @@ class Agent:
         return loss, info
 
 
-    def actor_loss(self, batch):
-        action = self.actor(batch["observations"])
-        q = self.critic.critic1(batch["observations"], action)
+    def perturb_loss(self, batch):
+        with torch.no_grad():
+            sampled = self.cvae.sample(batch["observations"])
+            sampled = self._clamp_action(sampled)
+        perturbed = self.perturb_net(batch["observations"], sampled)
+        perturbed = self._clamp_action(perturbed)
+        q = self.critic.critic1(batch["observations"], perturbed)
         loss = -q.mean()
         info = {
-            "train/actor_loss": scalar(loss),
-            "train/q": scalar(q.mean()),
-            "train/policy_abs_action": scalar(action.abs().mean()),
+            "train/perturb_loss": scalar(loss),
+            "train/perturb_q": scalar(q.mean()),
+            "train/perturb_abs_action": scalar(perturbed.abs().mean()),
+            "train/perturb_abs_residual": scalar((perturbed - sampled).abs().mean()),
         }
         return loss, info
-
-
-    def update_cvae(self, batch):
-        cvae_loss, infos = self.cvae.loss(batch["obervations"], batch["actions"])
-        self.cvae_optimizer.zero_grad()
-        cvae_loss.backward()
-        self.cvae_optimizer.step()
-        return infos
-
-
-    def sample_actions(self, observation, sample_nums: int = 2):
-        actions 
-        self.cvae.sample(observation)
 
 
     def update(self, batch):
@@ -166,45 +193,57 @@ class Agent:
         self._critic_update += 1
 
         # update cvae
-        cvae_loss, info = self.cvae.loss(batch["observations"], batch["actions"])
+        cvae_loss, cvae_info = self.cvae.loss(batch["observations"], batch["actions"])
         self.cvae_optimizer.zero_grad()
         cvae_loss.backward()
         self.cvae_optimizer.step()
+        infos.update({
+            "train/cvae_loss": cvae_info["loss"],
+            "train/cvae_recon": cvae_info["reconstruction_loss"],
+            "train/cvae_kl": cvae_info["kl_loss"],
+        })
 
-
-
+        # update critic (target samples n next actions then perturbs)
         critic_loss, critic_info = self.critic_loss(batch)
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         self.critic_optimizer.step()
         infos.update(critic_info)
 
-        if self._critic_update % self.cfg.actor_delayed == 0:
-            actor_loss, actor_info = self.actor_loss(batch)
-            self.actor_optimizer.zero_grad()
-            actor_loss.backward()
-            self.actor_optimizer.step()
+        # update perturb net
+        perturb_loss, perturb_info = self.perturb_loss(batch)
+        self.purturb_optimizer.zero_grad()
+        perturb_loss.backward()
+        self.purturb_optimizer.step()
+        infos.update(perturb_info)
 
-            for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
-
-            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
-
-            infos.update(actor_info)
+        self._soft_update(self.perturb_net, self.purturb_target)
+        self._soft_update(self.critic, self.critic_target)
 
         return as_log_dict(infos)
 
 
     def get_rollout_policy(self, explore=True):
+        # Offline eval: sample n VAE actions, perturb, pick the max-Q action.
         def func(observation):
+            squeeze = False
             if isinstance(observation, np.ndarray):
                 observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+            if observation.dim() == 1:
+                observation = observation.unsqueeze(0)
+                squeeze = True
+            n = self.cfg.eval_sample_nums
             with torch.no_grad():
-                if explore:
-                    return self._action(observation, self.cfg.epsilon)
-                else:
-                    return self._action(observation)
+                obs_n, sampled = self.sample_actions(observation, n)
+                perturbed = self.perturb_net(obs_n, sampled)
+                perturbed = self._clamp_action(perturbed)
+                q = self.critic.critic1(obs_n, perturbed).reshape(observation.shape[0], n)
+                idx = q.argmax(dim=1)
+                B = observation.shape[0]
+                best = perturbed.reshape(B, n, self.act_dim)[torch.arange(B, device=self.device), idx]
+            if squeeze:
+                best = best.squeeze(0)
+            return best
         return func
 
 
@@ -214,14 +253,25 @@ class PurturbNet(nn.Module):
         obs_dim,
         act_dim,
         hid_dims,
-        phi: float = 0.05
+        phi: float = 0.05,
+        activation=nn.GELU,
+        action_low: float = 0.0,
+        action_high: float = 0.0,
+        action_clamp: bool = False,
     ):
+        super().__init__()
         self.phi = phi
+        self.action_low = action_low
+        self.action_high = action_high
+        self.action_clamp = action_clamp
         self.net = make_mlp(
-            [obs_dim + act_dim, *hid_dims, act_dim]
+            [obs_dim + act_dim, *hid_dims, act_dim],
+            activation,
         )
-        self.post_proc = nn.Tanh
 
     def forward(self, obs, act):
-        feat = self.net(torch.cat([obs, act], dim=-1))
-        return self.post_proc(feat) * self.phi
+        residual = torch.tanh(self.net(torch.cat([obs, act], dim=-1))) * self.phi
+        out = act + residual
+        if self.action_clamp and self.action_low < self.action_high:
+            out = torch.clamp(out, min=self.action_low, max=self.action_high)
+        return out

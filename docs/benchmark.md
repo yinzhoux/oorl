@@ -60,65 +60,65 @@
 | `puzzle-4x5-play-singletask-v0` | |
 | `puzzle-4x6-play-singletask-v0` | |
 
-## D4RL
+## Minari
 
-### Gym-MuJoCo
-
-| Task | BCQ |
-|---|---|
-| `halfcheetah-medium-v2` | |
-| `halfcheetah-medium-replay-v2` | |
-| `halfcheetah-medium-expert-v2` | |
-| `hopper-medium-v2` | |
-| `hopper-medium-replay-v2` | |
-| `hopper-medium-expert-v2` | |
-| `walker2d-medium-v2` | |
-| `walker2d-medium-replay-v2` | |
-| `walker2d-medium-expert-v2` | |
-| `ant-medium-v2` | |
-| `ant-medium-replay-v2` | |
-| `ant-medium-expert-v2` | |
-
-### Maze2D
+### Gymnasium MuJoCo
 
 | Task | BCQ |
 |---|---|
-| `maze2d-umaze-v1` | |
-| `maze2d-medium-v1` | |
-| `maze2d-large-v1` | |
+| `mujoco/halfcheetah/medium-v0` | |
+| `mujoco/halfcheetah/expert-v0` | |
+| `mujoco/halfcheetah/simple-v0` | |
+| `mujoco/hopper/medium-v0` | |
+| `mujoco/hopper/expert-v0` | |
+| `mujoco/hopper/simple-v0` | |
+| `mujoco/walker2d/medium-v0` | |
+| `mujoco/walker2d/expert-v0` | |
+| `mujoco/walker2d/simple-v0` | |
+| `mujoco/ant/medium-v0` | |
+| `mujoco/ant/expert-v0` | |
+| `mujoco/ant/simple-v0` | |
+
+### PointMaze
+
+| Task | BCQ |
+|---|---|
+| `D4RL/pointmaze/umaze-v2` | |
+| `D4RL/pointmaze/medium-v2` | |
+| `D4RL/pointmaze/large-v2` | |
 
 ### AntMaze
 
 | Task | BCQ |
 |---|---|
-| `antmaze-umaze-v2` | |
-| `antmaze-umaze-diverse-v2` | |
-| `antmaze-medium-play-v2` | |
-| `antmaze-medium-diverse-v2` | |
-| `antmaze-large-play-v2` | |
-| `antmaze-large-diverse-v2` | |
+| `D4RL/antmaze/umaze-v1` | |
+| `D4RL/antmaze/umaze-diverse-v1` | |
+| `D4RL/antmaze/medium-play-v1` | |
+| `D4RL/antmaze/medium-diverse-v1` | |
+| `D4RL/antmaze/large-play-v1` | |
+| `D4RL/antmaze/large-diverse-v1` | |
 
 ### Adroit
 
 | Task | BCQ |
 |---|---|
-| `pen-human-v1` | |
-| `pen-cloned-v1` | |
-| `pen-expert-v1` | |
-| `door-human-v1` | |
-| `door-cloned-v1` | |
-| `door-expert-v1` | |
-| `hammer-human-v1` | |
-| `hammer-cloned-v1` | |
-| `hammer-expert-v1` | |
-| `relocate-human-v1` | |
-| `relocate-cloned-v1` | |
-| `relocate-expert-v1` | |
+| `D4RL/pen/human-v2` | |
+| `D4RL/pen/cloned-v2` | |
+| `D4RL/pen/expert-v2` | |
+| `D4RL/door/human-v2` | |
+| `D4RL/door/cloned-v2` | |
+| `D4RL/door/expert-v2` | |
+| `D4RL/hammer/human-v2` | |
+| `D4RL/hammer/cloned-v2` | |
+| `D4RL/hammer/expert-v2` | |
+| `D4RL/relocate/human-v2` | |
+| `D4RL/relocate/cloned-v2` | |
+| `D4RL/relocate/expert-v2` | |
 
 ### Kitchen
 
 | Task | BCQ |
 |---|---|
-| `kitchen-complete-v0` | |
-| `kitchen-partial-v0` | |
-| `kitchen-mixed-v0` | |
+| `D4RL/kitchen/complete-v2` | |
+| `D4RL/kitchen/partial-v2` | |
+| `D4RL/kitchen/mixed-v2` | |

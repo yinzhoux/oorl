@@ -1,6 +1,6 @@
 # Benchmark environments
 
-This page describes the two offline-RL suites we use: **OGBench** and **D4RL**.
+This page describes the two offline-RL suites we use: **OGBench** and **Minari** (D4RL reproductions).
 Score tables live in [benchmark.md](benchmark.md). Online Gymnasium MuJoCo (e.g. `Ant-v5`) is separate and is not covered here.
 
 ---
@@ -33,6 +33,87 @@ Singletask name: `{env}-{dataset}-singletask[-taskN]-v0`. Omit `taskN` for the d
 | `puzzle-{4x5,4x6}` | task2 |
 
 Load with `ogbench.make_env_and_datasets` (not `gymnasium.make`). Local cache: `./.ogbench`.
+
+### Task names
+
+`TrainConfig.task_name` when `suite='ogbench'`. Must include `singletask` (needs `rewards` / `masks`). GCRL names without `singletask` will fail. `visual-*` and `powderworld-*` are not used here.
+
+Format: `{env}-{dataset}-singletask[-taskN]-v0`. Omit `-taskN` for the default goal (`task1`–`task5` all exist).
+
+Default names (copy into `task_name`):
+
+**PointMaze** (`navigate`, `stitch`)
+
+- `pointmaze-medium-navigate-singletask-v0`
+- `pointmaze-large-navigate-singletask-v0`
+- `pointmaze-giant-navigate-singletask-v0`
+- `pointmaze-teleport-navigate-singletask-v0`
+- `pointmaze-medium-stitch-singletask-v0`
+- `pointmaze-large-stitch-singletask-v0`
+- `pointmaze-giant-stitch-singletask-v0`
+- `pointmaze-teleport-stitch-singletask-v0`
+
+**AntMaze** (`navigate`, `stitch`, `explore`)
+
+- `antmaze-medium-navigate-singletask-v0`
+- `antmaze-large-navigate-singletask-v0`
+- `antmaze-giant-navigate-singletask-v0`
+- `antmaze-teleport-navigate-singletask-v0`
+- `antmaze-medium-stitch-singletask-v0`
+- `antmaze-large-stitch-singletask-v0`
+- `antmaze-giant-stitch-singletask-v0`
+- `antmaze-teleport-stitch-singletask-v0`
+- `antmaze-medium-explore-singletask-v0`
+- `antmaze-large-explore-singletask-v0`
+- `antmaze-giant-explore-singletask-v0`
+- `antmaze-teleport-explore-singletask-v0`
+
+**HumanoidMaze** (`navigate`, `stitch`)
+
+- `humanoidmaze-medium-navigate-singletask-v0`
+- `humanoidmaze-large-navigate-singletask-v0`
+- `humanoidmaze-giant-navigate-singletask-v0`
+- `humanoidmaze-teleport-navigate-singletask-v0`
+- `humanoidmaze-medium-stitch-singletask-v0`
+- `humanoidmaze-large-stitch-singletask-v0`
+- `humanoidmaze-giant-stitch-singletask-v0`
+- `humanoidmaze-teleport-stitch-singletask-v0`
+
+**AntSoccer** (`navigate`, `stitch`)
+
+- `antsoccer-arena-navigate-singletask-v0`
+- `antsoccer-medium-navigate-singletask-v0`
+- `antsoccer-arena-stitch-singletask-v0`
+- `antsoccer-medium-stitch-singletask-v0`
+
+**Cube** (`play`, `noisy`; `cube-octuple` has a singletask env but no official dataset)
+
+- `cube-single-play-singletask-v0`
+- `cube-double-play-singletask-v0`
+- `cube-triple-play-singletask-v0`
+- `cube-quadruple-play-singletask-v0`
+- `cube-single-noisy-singletask-v0`
+- `cube-double-noisy-singletask-v0`
+- `cube-triple-noisy-singletask-v0`
+- `cube-quadruple-noisy-singletask-v0`
+
+**Scene** (`play`, `noisy`)
+
+- `scene-play-singletask-v0`
+- `scene-noisy-singletask-v0`
+
+**Puzzle** (`play`, `noisy`)
+
+- `puzzle-3x3-play-singletask-v0`
+- `puzzle-4x4-play-singletask-v0`
+- `puzzle-4x5-play-singletask-v0`
+- `puzzle-4x6-play-singletask-v0`
+- `puzzle-3x3-noisy-singletask-v0`
+- `puzzle-4x4-noisy-singletask-v0`
+- `puzzle-4x5-noisy-singletask-v0`
+- `puzzle-4x6-noisy-singletask-v0`
+
+Example with a non-default goal: `scene-play-singletask-task1-v0`.
 
 ### Dataset characteristics
 
@@ -131,93 +212,129 @@ Optional `add_info=True`: `qpos`, `qvel`, `button_states`. Visual obs are `uint8
 
 ---
 
-## D4RL
+## Minari (D4RL reproductions)
 
-**Paper:** Fu, Kumar, Nachum, Tucker, Levine. *D4RL: Datasets for Deep Data-Driven Reinforcement Learning*. 2020. [arXiv:2004.07219](https://arxiv.org/abs/2004.07219)
+**D4RL paper:** Fu, Kumar, Nachum, Tucker, Levine. *D4RL: Datasets for Deep Data-Driven Reinforcement Learning*. 2020. [arXiv:2004.07219](https://arxiv.org/abs/2004.07219)
 
-**Release:** [github.com/Farama-Foundation/D4RL](https://github.com/Farama-Foundation/D4RL) · [website](https://sites.google.com/view/d4rl/home) · [task list](https://github.com/Farama-Foundation/D4RL/wiki/Tasks)
+**Minari:** [minari.farama.org](https://minari.farama.org/) · [github.com/Farama-Foundation/Minari](https://github.com/Farama-Foundation/Minari) · [dataset generation](https://github.com/Farama-Foundation/minari-dataset-generation-scripts)
 
-Classic offline RL benchmark (Gym API). Farama now points new work to [Minari](https://farama.org/Announcing-Minari); D4RL remains the usual comparison set. Prefer **v2** Gym-MuJoCo and **v1** Adroit over v0.
+Gymnasium-native datasets. Mazes / Adroit / Kitchen need `gymnasium-robotics`. These are **reproductions**, not byte-identical to original D4RL (new MuJoCo, new policies, no `medium-replay` / `medium-expert` on locomotion). Do not mix Minari scores with old D4RL tables.
+
+Load: `suite='minari'`, `task_name` = Minari id. Cache: `~/.minari` (`MINARI_DATASETS_PATH`). Install: `uv pip install minari gymnasium-robotics`.
+
+### Task names
+
+`TrainConfig.task_name` when `suite='minari'`. Must be a Minari dataset id (not old D4RL ids like `halfcheetah-medium-v2`).
+
+**Gymnasium MuJoCo**
+
+- `mujoco/halfcheetah/medium-v0`
+- `mujoco/halfcheetah/expert-v0`
+- `mujoco/halfcheetah/simple-v0`
+- `mujoco/hopper/medium-v0`
+- `mujoco/hopper/expert-v0`
+- `mujoco/hopper/simple-v0`
+- `mujoco/walker2d/medium-v0`
+- `mujoco/walker2d/expert-v0`
+- `mujoco/walker2d/simple-v0`
+- `mujoco/ant/medium-v0`
+- `mujoco/ant/expert-v0`
+- `mujoco/ant/simple-v0`
+
+**PointMaze**
+
+- `D4RL/pointmaze/umaze-v2`
+- `D4RL/pointmaze/medium-v2`
+- `D4RL/pointmaze/large-v2`
+- `D4RL/pointmaze/open-v2`
+- `D4RL/pointmaze/umaze-dense-v2`
+- `D4RL/pointmaze/medium-dense-v2`
+- `D4RL/pointmaze/large-dense-v2`
+- `D4RL/pointmaze/open-dense-v2`
+
+**AntMaze**
+
+- `D4RL/antmaze/umaze-v1`
+- `D4RL/antmaze/umaze-diverse-v1`
+- `D4RL/antmaze/medium-play-v1`
+- `D4RL/antmaze/medium-diverse-v1`
+- `D4RL/antmaze/large-play-v1`
+- `D4RL/antmaze/large-diverse-v1`
+
+**Adroit**
+
+- `D4RL/pen/human-v2`
+- `D4RL/pen/cloned-v2`
+- `D4RL/pen/expert-v2`
+- `D4RL/door/human-v2`
+- `D4RL/door/cloned-v2`
+- `D4RL/door/expert-v2`
+- `D4RL/hammer/human-v2`
+- `D4RL/hammer/cloned-v2`
+- `D4RL/hammer/expert-v2`
+- `D4RL/relocate/human-v2`
+- `D4RL/relocate/cloned-v2`
+- `D4RL/relocate/expert-v2`
+
+**Kitchen**
+
+- `D4RL/kitchen/complete-v2`
+- `D4RL/kitchen/partial-v2`
+- `D4RL/kitchen/mixed-v2`
+
+Other remote Minari ids (e.g. `mujoco/swimmer/*`, `D4RL/minigrid/*`) also load if `minari.load_dataset` accepts them. This repo does not use MiniGrid.
 
 ### Environment characteristics
 
-- **Gym-MuJoCo:** HalfCheetah, Hopper, Walker2d, Ant. Dense locomotion (forward speed, alive bonus, control cost). Normalized score via `env.get_normalized_score`.
-- **Maze2D:** 2D point to a fixed target. Sparse (`+1` in radius) or **dense** (`-exp(dist)`), via `*-dense-*` ids.
-- **AntMaze:** Ant in umaze / medium / large. Sparse goal (`+1` at goal). Common to train on `r-1` (same `0/-1` as OGBench singletask). No official dense AntMaze in original D4RL.
-- **Adroit:** 24-DoF dexterous hand (pen, door, hammer, relocate). Shaped / relatively dense DAPG rewards.
-- **FrankaKitchen:** 4 subtasks (microwave, kettle, light, cabinet). Stepwise `+1` per completed subtask, not distance-dense.
-- Also: MiniGrid, Flow, CARLA (less used here).
+- **Gymnasium MuJoCo:** HalfCheetah / Hopper / Walker2d / Ant (`*-v5`). Dense locomotion. Eval is raw return; Gymnasium envs have no D4RL `get_normalized_score`.
+- **PointMaze:** force-actuated ball to a target. Sparse `+1` or dense (`*-dense-*`). GoalEnv dict obs; this repo flattens to the `observation` vector.
+- **AntMaze:** Ant in umaze / medium / large. Sparse `+1` at goal. Offline entry subtracts 1 (`r-1` → `0 / -1`).
+- **Adroit:** Shadow hand (pen, door, hammer, relocate). Dense DAPG-style rewards.
+- **FrankaKitchen:** 4 subtasks. Stepwise `+1` per completed subtask.
 
 ### Dataset characteristics
 
-One fixed dataset per env id. Quality is encoded in the name:
+One Minari dataset per id. Episodes are stored with `observations` of length `T+1` and `actions/rewards/terminations/truncations` of length `T`. Offline entry flattens to Q-learning arrays and sets `masks = 1 - terminations`.
 
-| Suffix | Typical contents |
+| Token | Typical contents |
 |---|---|
-| `random` | random policy (~1M) |
-| `medium` | SAC ~1/3 expert (~1M) |
-| `expert` | fully trained SAC (~1M) |
-| `medium-replay` | replay up to medium |
-| `medium-expert` | 50/50 mix (~2M) |
-| `play` / `diverse` | AntMaze: scripted / random goals (not a task expert) |
-| `human` / `cloned` / `expert` | Adroit: 25 demos / BC+demos / DAPG expert |
+| `medium` / `expert` / `simple` | MuJoCo: SB3 TQC/SAC quality levels (~1M). No replay mix. |
+| `play` / `diverse` | AntMaze: scripted vs random goals (not eval-expert) |
+| `human` / `cloned` / `expert` | Adroit: 25 demos / BC+demos / expert |
 | `complete` / `partial` / `mixed` | Kitchen: whether the 4 eval subtasks appear in sequence |
 
-`env.get_dataset()`:
-
-| Field | Meaning |
-|---|---|
-| `observations`, `actions`, `rewards` | transitions |
-| `terminals` | true termination (fall, success, …), **not** timeout |
-| `timeouts` | hit max episode length |
-| `infos/*` | optional `qpos`, `qvel`, action log-probs (v2) |
-
-`d4rl.qlearning_dataset(env)` adds `next_observations`. For Q-learning, bootstrap with `mask = 1 - terminals` (ignore timeouts as terminals), matching common IQL/CQL code.
-
-AntMaze datasets do **not** mark episode cuts cleanly; people often split when `‖s_{t+1} - s'_t‖` is large.
-
 <details>
-<summary><b>Per-environment notes (D4RL)</b></summary>
+<summary><b>Per-environment notes (Minari)</b></summary>
 
-#### Gym-MuJoCo (`halfcheetah-*`, `hopper-*`, `walker2d-*`, `ant-*`)
+#### Gymnasium MuJoCo (`mujoco/{halfcheetah,hopper,walker2d,ant}/*`)
 
-- **Dense reward:** yes (velocity / alive / ctrl cost).
-- Ids: `{env}-{random,medium,expert,medium-replay,medium-expert}-v2` (use v2).
-- Horizon 1000. Metric: normalized score.
-- Fields: `observations, actions, rewards, terminals, timeouts` (+ `next_observations` via `qlearning_dataset`). v2 extras: `infos/qpos`, `infos/qvel`, `infos/action_log_probs`.
+- **Dense reward:** yes.
+- Ids: `mujoco/{env}/{medium,expert,simple}-v0`.
+- Horizon 1000. Metric: episode return.
+- Fields after flatten: `observations, actions, next_observations, rewards, masks, terminals`.
 
-#### Maze2D (`maze2d-{open,umaze,medium,large}-v1`)
+#### PointMaze (`D4RL/pointmaze/*`)
 
-- Point mass, fixed goal. Dataset is one long random-goal navigation trajectory (almost no `terminals`; `timeouts` mark reached random goals).
-- **Dense reward:** only `maze2d-*-dense-v1` (`-exp(distance)`). Non-dense: `+1` within 0.5 of the target, else 0.
-- Fields: standard D4RL keys. No `masks`; derive bootstrap from `timeouts` / `terminals`.
+- Point mass, fixed eval goal. Dataset is random-goal navigation.
+- **Dense reward:** `D4RL/pointmaze/{umaze,medium,large,open}-dense-v2`. Sparse: same without `-dense`.
+- GoalEnv: flatten uses `observation` only.
 
-#### AntMaze (`antmaze-{umaze,medium,large}-{play,diverse}-v2`)
+#### AntMaze (`D4RL/antmaze/*`)
 
-- Same mazes as Maze2D, Ant embodiment. `umaze` also has a fixed start–goal dataset (`antmaze-umaze-v2`).
-- `play`: hand-picked start/goal. `diverse`: random goals. Need stitching / long-horizon credit.
-- **Dense reward:** no. Env/dataset reward is sparse `+1` at goal. Practice: `rewards - 1` → `0 / -1`.
-- Fields: standard keys. Episode boundaries are unreliable; detect jumps in `obs` vs `next_obs`.
+- Ids: `D4RL/antmaze/{umaze,umaze-diverse,medium-play,medium-diverse,large-play,large-diverse}-v1`.
+- **Dense reward:** no. Sparse `+1`; we train on `rewards - 1`.
+- GoalEnv flatten same as PointMaze.
 
-#### Adroit (`pen|door|hammer|relocate-{human,cloned,expert}-v1`)
+#### Adroit (`D4RL/{pen,door,hammer,relocate}/*`)
 
-- 24-DoF Shadow hand. Pen (orientation), door, hammer (nail), relocate (ball).
-- **Dense reward:** yes (shaped DAPG). Still hard under `human` / `cloned` (narrow support).
-- Fields: standard + v1 `infos/qpos`, `infos/qvel`, task state; expert has `infos/action_log_probs`.
+- Ids: `D4RL/{env}/{human,cloned,expert}-v2`.
+- **Dense reward:** yes. Hard under `human` / `cloned`.
 
-#### FrankaKitchen (`kitchen-{complete,partial,mixed}-v0`)
+#### FrankaKitchen (`D4RL/kitchen/*`)
 
-- Eval: microwave + kettle + light + slide cabinet (4 subtasks).
-- `complete`: demos of all 4 in order. `partial`: 4 appear in sequence among other tasks. `mixed`: never all 4 in sequence (needs stitching).
-- **Dense reward:** no. `+1` per newly completed subtask (stepwise sparse).
-- Fields: standard D4RL keys.
-
-#### MiniGrid / Flow / CARLA
-
-- MiniGrid-FourRooms: discrete, sparse navigation.
-- Flow: traffic; dense-ish flow objective.
-- CARLA: pixel driving (`carla-lane-v0`, `carla-town-v0`); `carla-town-full-v0` is chunked.
-- **Dense reward:** MiniGrid no; Flow/CARLA shaped. Rarely used in this repo.
+- Ids: `D4RL/kitchen/{complete,partial,mixed}-v2`.
+- Eval subtasks: microwave, kettle, light switch, slide cabinet.
+- **Dense reward:** no. Stepwise sparse `+1`.
 
 </details>
 
@@ -225,10 +342,10 @@ AntMaze datasets do **not** mark episode cuts cleanly; people often split when `
 
 ## Quick comparison
 
-| | OGBench singletask | D4RL Gym-MuJoCo | D4RL AntMaze / Maze2D |
+| | OGBench singletask | Minari MuJoCo | Minari AntMaze / PointMaze |
 |---|---|---|---|
 | Goal | sparse navigation / manip | dense locomotion | sparse maze |
-| Dense reward | never | yes | Maze2D `*-dense-*` only |
+| Dense reward | never | yes | PointMaze `*-dense-*` only |
 | Data vs eval goal | unlabeled / not task-expert | on-policy quality mix | play/diverse, not eval-expert |
-| Bootstrap field | `masks` (not `terminals`) | `1 - terminals` | `1 - terminals` (AntMaze often `r-1`) |
-| Load | `ogbench.make_env_and_datasets` | `d4rl` / `env.get_dataset` | same |
+| Bootstrap field | `masks` (not `terminals`) | `1 - terminations` | `1 - terminations` (AntMaze `r-1`) |
+| Load | `ogbench.make_env_and_datasets` | `minari.load_dataset` | same |

@@ -1,11 +1,13 @@
 from . import ddpg
 from . import td3
 from . import sac
+from . import bcq
 
 __all__ = [
     "ddpg",
     "td3",
-    "sac"
+    "sac",
+    "bcq",
 ]
 
 def choose_algo(name: str):
@@ -15,5 +17,7 @@ def choose_algo(name: str):
         return td3
     elif name == 'sac':
         return sac
+    elif name == 'bcq':
+        return bcq
     else:
         raise ValueError(f'Algorithm {name} is not supported now.')

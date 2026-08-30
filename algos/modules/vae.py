@@ -95,8 +95,8 @@ class ConditionalVAE(nn.Module):
         self.input_dim = input_dim
         self.latent_dim = latent_dim
 
-        self.encoder = make_mlp([cond_dim + input_dim, *hidden_dims, 2 * latent_dim])
-        self.decoder = make_mlp([cond_dim + latent_dim, *hidden_dims, input_dim])
+        self.encoder = make_mlp([cond_dim + input_dim, *hidden_dims, 2 * latent_dim], nn.GELU)
+        self.decoder = make_mlp([cond_dim + latent_dim, *hidden_dims, input_dim], nn.GELU)
 
 
     def encode(self, condition, input):
@@ -137,12 +137,17 @@ class ConditionalVAE(nn.Module):
 
 
     def sample(self, condition):
-        z = torch.randn_like(condition.shape[0], self.latent_dim, device=condition.device())
+        z = torch.randn(
+            condition.shape[0],
+            self.latent_dim,
+            device=condition.device,
+            dtype=condition.dtype,
+        )
         z = torch.clamp(z, -0.5, 0.5)
-        output = self.decode(condition, z)
-        return output
+        return self.decode(condition, z)
 
     
     def sample_n(self, condition: torch.Tensor, n):
         assert condition.dim() == 2
-        condition = condition
+        condition_n = condition.repeat_interleave(n, dim=0)
+        return condition_n, self.sample(condition_n)

@@ -203,7 +203,7 @@ class Agent:
             "train/cvae_kl": cvae_info["kl_loss"],
         })
 
-        # update critic (target 里会对 next_obs sample n 再 perturb)
+        # update critic (target samples n next actions then perturbs)
         critic_loss, critic_info = self.critic_loss(batch)
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
@@ -224,7 +224,7 @@ class Agent:
 
 
     def get_rollout_policy(self, explore=True):
-        # offline：只用于 eval。VAE sample n 个再 perturb，取 Q 最大的那个。
+        # Offline eval: sample n VAE actions, perturb, pick the max-Q action.
         def func(observation):
             squeeze = False
             if isinstance(observation, np.ndarray):

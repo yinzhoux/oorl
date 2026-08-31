@@ -3,10 +3,9 @@ import tqdm
 from dataclasses import dataclass
 import numpy as np
 import torch
-import wandb
 
 from algos import choose_algo
-from train_utils import eval
+from train_utils import eval, init_wandb
 
 
 @dataclass
@@ -212,9 +211,11 @@ def main():
         device=train_cfg.train_device,
     )
 
-    run = wandb.init(
+    run = init_wandb(
         project=train_cfg.project,
         name=train_cfg.run_name,
+        train_cfg=train_cfg,
+        algo_cfg=algo_cfg,
     )
 
     pbar = tqdm.tqdm(range(train_cfg.total_updates), desc="offline train")

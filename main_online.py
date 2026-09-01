@@ -2,12 +2,11 @@ import datetime
 import tqdm
 from dataclasses import dataclass
 import gymnasium as gym
-import wandb
 
 from buffer import Buffer
 from algos import choose_algo
 
-from train_utils import eval
+from train_utils import eval, init_wandb
 
 @dataclass
 class TrainConfig:
@@ -54,9 +53,11 @@ def main():
         device=train_cfg.train_device
     )
 
-    run = wandb.init(
+    run = init_wandb(
         project=train_cfg.project,
         name=train_cfg.run_name,
+        train_cfg=train_cfg,
+        algo_cfg=algo_cfg,
     )
 
     # Online training

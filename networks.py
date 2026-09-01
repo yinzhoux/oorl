@@ -87,7 +87,7 @@ class Critic(nn.Module):
         self.net = make_mlp(net_dims, activation)
 
     def forward(self, observation, action):
-        return self.net(torch.cat([observation, action], dim=1))
+        return self.net(torch.cat([observation, action], dim=-1))
 
 
 class TwinCritic(nn.Module):
@@ -112,9 +112,9 @@ class TwinCritic(nn.Module):
         self.last_q1 = self.critic1(observation, action)
         self.last_q2 = self.critic2(observation, action)
 
-        twinkle = torch.cat([self.last_q1, self.last_q2], dim=1)
+        twinkle = torch.cat([self.last_q1, self.last_q2], dim=-1)
 
         if self.mode == "min":
-            return torch.min(twinkle, dim=1, keepdim=True).values
+            return torch.min(twinkle, dim=-1, keepdim=True).values
         elif self.mode == "mean":
-            return torch.mean(twinkle, dim=1, keepdim=True)
+            return torch.mean(twinkle, dim=-1, keepdim=True)

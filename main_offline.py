@@ -6,6 +6,11 @@ import wandb
 from algos import choose_algo
 from offline_data import make_offline_env, sample_batch
 from train_utils import eval, make_agent
+import numpy as np
+import torch
+
+from algos import choose_algo
+from train_utils import eval, init_wandb
 
 
 @dataclass
@@ -52,9 +57,11 @@ def main():
         action_space=env.action_space,
     )
 
-    run = wandb.init(
+    run = init_wandb(
         project=train_cfg.project,
         name=train_cfg.run_name,
+        train_cfg=train_cfg,
+        algo_cfg=algo_cfg,
     )
 
     pbar = tqdm.tqdm(range(train_cfg.total_updates), desc="offline train")

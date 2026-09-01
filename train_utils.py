@@ -1,5 +1,9 @@
 import inspect
+import types
+from dataclasses import asdict, fields, is_dataclass
+
 import torch
+import wandb
 
 
 def make_agent(Agent, observation_example, action_example, cfg, *, device, action_space):
@@ -16,6 +20,51 @@ def scalar(x):
 
 def as_log_dict(info: dict) -> dict:
     return {k: (v.item() if torch.is_tensor(v) else v) for k, v in info.items()}
+
+
+def _wandb_value(v):
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    if isinstance(v, (list, tuple)):
+        return [_wandb_value(x) for x in v]
+    name = getattr(v, "__name__", None)
+    if isinstance(name, str):
+        return name
+    return str(v)
+
+
+def as_wandb_config(cfg) -> dict:
+    """Serialize a (possibly partial) dataclass, including class-level attrs like activation."""
+    out = asdict(cfg) if is_dataclass(cfg) else {}
+    field_names = {f.name for f in fields(cfg)} if is_dataclass(cfg) else set()
+    for k, v in vars(type(cfg)).items():
+        if k.startswith("_") or k in field_names:
+            continue
+        if isinstance(v, (classmethod, staticmethod, property, types.FunctionType)):
+            continue
+        out[k] = v
+    return {k: _wandb_value(v) for k, v in out.items()}
+
+
+def init_wandb(*, project: str, name: str, train_cfg, algo_cfg):
+    run = wandb.init(
+        project=project,
+        name=name,
+        config={
+            "train": as_wandb_config(train_cfg),
+            "algo": as_wandb_config(algo_cfg),
+        },
+        save_code=True,
+    )
+    run.log_code(
+        ".",
+        include_fn=lambda path, root=None: str(path).endswith(".py"),
+        exclude_fn=lambda path, root=None: any(
+            part in str(path)
+            for part in (".venv", "__pycache__", ".ogbench", "/wandb/", "wandb/")
+        ),
+    )
+    return run
 
 
 def _reset(env):

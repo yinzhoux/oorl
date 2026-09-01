@@ -224,6 +224,7 @@ class Agent:
         if self.cfg.penalty_joint_estimate:
             penalty_q1 = torch.logsumexp(torch.cat([pi_q1 - pi_log_probs, unif_q1 - unif_log_probs], dim=1), dim=1).mean()
             penalty_q2 = torch.logsumexp(torch.cat([pi_q2 - pi_log_probs, unif_q2 - unif_log_probs], dim=1), dim=1).mean()
+        else:
             penalty_q1 = 0.5 * (
                 torch.logsumexp(pi_q1 - pi_log_probs, dim=1).mean()
                 + torch.logsumexp(unif_q1 - unif_log_probs, dim=1).mean()

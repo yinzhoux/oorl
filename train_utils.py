@@ -1,9 +1,44 @@
 import inspect
+import time
 import types
+from contextlib import contextmanager
 from dataclasses import asdict, fields, is_dataclass
 
 import torch
 import wandb
+
+
+class TimeStats:
+    """Accumulate wall-clock spans; flush averages into a wandb-style dict."""
+
+    def __init__(self, sync_cuda: bool = False):
+        self.sync_cuda = sync_cuda
+        self._t = {}
+        self._n = {}
+
+    def _sync(self):
+        if self.sync_cuda and torch.cuda.is_available():
+            torch.cuda.synchronize()
+
+    @contextmanager
+    def span(self, name: str):
+        self._sync()
+        t0 = time.perf_counter()
+        try:
+            yield
+        finally:
+            self._sync()
+            dt = time.perf_counter() - t0
+            self._t[name] = self._t.get(name, 0.0) + dt
+            self._n[name] = self._n.get(name, 0) + 1
+
+    def flush(self, prefix: str = "time/") -> dict:
+        out = {}
+        for k, t in self._t.items():
+            out[f"{prefix}{k}"] = t / max(self._n[k], 1)
+        self._t.clear()
+        self._n.clear()
+        return out
 
 
 def make_agent(Agent, observation_example, action_example, cfg, *, device, action_space):

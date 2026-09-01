@@ -18,7 +18,7 @@ import numpy as np
 from dataclasses import dataclass
 
 from networks import StochasticActor, TwinCritic
-from train_utils import as_log_dict, scalar
+from train_utils import TimeStats, as_log_dict, scalar
 
 @dataclass
 class AlgoConfig:
@@ -144,6 +144,7 @@ class Agent:
         ])
 
         self._critic_update = 0
+        self.time_stats = TimeStats()
 
 
     def _action(self, observation, a_low: float = 0.0, a_high: float = 0.0):
@@ -279,24 +280,26 @@ class Agent:
 
 
     def critic_loss(self, batch):
-        with torch.no_grad():
-            target, next_values, next_log_probs = self.compute_target(batch)
-        pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
-        pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
-        loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
+        with self.time_stats.span("td"):
+            with torch.no_grad():
+                target, next_values, next_log_probs = self.compute_target(batch)
+            pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
+            pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
+            loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
 
         ctype = self.cfg.conservative_type.lower()
-        if ctype == "entropy":
-            conservative_loss, conserv_infos = self.compute_entropy_conservative_loss(batch)
-        elif ctype == "kl1":
-            conservative_loss, conserv_infos = self.compute_KL1_conservative_loss(batch)
-        elif ctype == "kl2":
-            conservative_loss, conserv_infos = self.compute_KL2_conservative_loss(batch)
-        else:
-            raise ValueError(
-                f"Unknown conservative_type {self.cfg.conservative_type!r}. "
-                "Use 'entropy', 'kl1', or 'kl2'."
-            )
+        with self.time_stats.span("cql"):
+            if ctype == "entropy":
+                conservative_loss, conserv_infos = self.compute_entropy_conservative_loss(batch)
+            elif ctype == "kl1":
+                conservative_loss, conserv_infos = self.compute_KL1_conservative_loss(batch)
+            elif ctype == "kl2":
+                conservative_loss, conserv_infos = self.compute_KL2_conservative_loss(batch)
+            else:
+                raise ValueError(
+                    f"Unknown conservative_type {self.cfg.conservative_type!r}. "
+                    "Use 'entropy', 'kl1', or 'kl2'."
+                )
 
         info = {
             "train/critic_loss": scalar(loss),
@@ -365,34 +368,39 @@ class Agent:
         self._critic_update += 1
 
         critic_loss, critic_info, conservative_loss = self.critic_loss(batch)
-        self.critic_optimizer.zero_grad()
-        critic_loss.backward()
-        self.critic_optimizer.step()
+        with self.time_stats.span("critic_backward"):
+            self.critic_optimizer.zero_grad()
+            critic_loss.backward()
+            self.critic_optimizer.step()
         infos.update(critic_info)
 
         if self.cfg.auto_conservative:
-            log_cf_loss, log_cf_info = self.log_conservative_factor_loss(conservative_loss)
-            self.log_conservative_factor_optimizer.zero_grad()
-            log_cf_loss.backward()
-            self.log_conservative_factor_optimizer.step()
+            with self.time_stats.span("conservative_factor"):
+                log_cf_loss, log_cf_info = self.log_conservative_factor_loss(conservative_loss)
+                self.log_conservative_factor_optimizer.zero_grad()
+                log_cf_loss.backward()
+                self.log_conservative_factor_optimizer.step()
             infos.update(log_cf_info)
 
         if self._critic_update % self.cfg.actor_delayed == 0:
-            actor_loss, actor_info, log_probs = self.actor_loss(batch)
-            self.actor_optimizer.zero_grad()
-            actor_loss.backward()
-            self.actor_optimizer.step()
+            with self.time_stats.span("actor"):
+                actor_loss, actor_info, log_probs = self.actor_loss(batch)
+                self.actor_optimizer.zero_grad()
+                actor_loss.backward()
+                self.actor_optimizer.step()
             infos.update(actor_info)
 
             if self.cfg.auto_alpha:
-                log_alpha_loss, log_alpha_info = self.log_alpha_loss(log_probs)
-                self.log_alpha_optimizer.zero_grad()
-                log_alpha_loss.backward()
-                self.log_alpha_optimizer.step()
+                with self.time_stats.span("alpha"):
+                    log_alpha_loss, log_alpha_info = self.log_alpha_loss(log_probs)
+                    self.log_alpha_optimizer.zero_grad()
+                    log_alpha_loss.backward()
+                    self.log_alpha_optimizer.step()
                 infos.update(log_alpha_info)
 
-            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+            with self.time_stats.span("target"):
+                for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+                    param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
         return as_log_dict(infos)
 

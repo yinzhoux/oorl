@@ -1,16 +1,11 @@
 import datetime
-import tqdm
 from dataclasses import dataclass
-import wandb
+
+import tqdm
 
 from algos import choose_algo
 from offline_data import make_offline_env, sample_batch
-from train_utils import eval, make_agent
-import numpy as np
-import torch
-
-from algos import choose_algo
-from train_utils import eval, init_wandb
+from train_utils import TimeStats, eval, init_wandb, make_agent
 
 
 @dataclass
@@ -33,7 +28,9 @@ class TrainConfig:
     eval_freq: int = 10000 # policy update times
     eval_episodes: int = 10
 
-    train_device: str = 'mps'
+    train_device: str = 'cuda'
+    # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
+    time_sync_cuda: bool = False
 
 
 def main():
@@ -64,23 +61,35 @@ def main():
         algo_cfg=algo_cfg,
     )
 
+    loop_stats = TimeStats(sync_cuda=train_cfg.time_sync_cuda)
+    if hasattr(agent, "time_stats"):
+        agent.time_stats.sync_cuda = train_cfg.time_sync_cuda
+
     pbar = tqdm.tqdm(range(train_cfg.total_updates), desc="offline train")
     for i in pbar:
         infos = {}
         update_cnt = i + 1
 
-        info = agent.update(sample_batch(train_dataset, train_cfg.batch_size, train_cfg.train_device))
+        with loop_stats.span("sample"):
+            batch = sample_batch(train_dataset, train_cfg.batch_size, train_cfg.train_device)
+        with loop_stats.span("update"):
+            info = agent.update(batch)
         if update_cnt % train_cfg.log_freq == 0:
             infos.update(info)
+            if hasattr(agent, "time_stats"):
+                infos.update(agent.time_stats.flush())
+            infos.update(loop_stats.flush())
 
         if update_cnt % train_cfg.eval_freq == 0:
-            info = eval(
-                eval_env,
-                agent.get_rollout_policy(explore=False),
-                episode_cnt=train_cfg.eval_episodes,
-                metric="success_rate" if train_cfg.suite == "ogbench" else "return",
-            )
+            with loop_stats.span("eval"):
+                info = eval(
+                    eval_env,
+                    agent.get_rollout_policy(explore=False),
+                    episode_cnt=train_cfg.eval_episodes,
+                    metric="success_rate" if train_cfg.suite == "ogbench" else "return",
+                )
             infos.update(info)
+            infos.update(loop_stats.flush())
 
         if len(infos) != 0:
             run.log(data=infos, step=update_cnt)

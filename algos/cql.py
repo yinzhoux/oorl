@@ -16,6 +16,7 @@ import torch
 import torch.nn as nn
 import numpy as np
 from dataclasses import dataclass
+import math
 
 from networks import StochasticActor, TwinCritic
 from train_utils import TimeStats, as_log_dict, scalar
@@ -24,12 +25,17 @@ from train_utils import TimeStats, as_log_dict, scalar
 class AlgoConfig:
     name: str = "cql"
     conservative_type: str = "entropy"
+    # This option decides how to estimate the penalty:(Only used in `entropy` conservation version)
+    #      joint estimate: logsumexp(Q(s,a)) = logsumexp(concat(pi_samples, unif_samples))
+    # none-joint estimate: logsumexp(Q(s,a)) = 0.5 * (logsumexp(pi_samples) + logsumexp(unif_samples))
+    penalty_joint_estimate: bool = True
     sample_n: int = 10
-    conservative_factor: float = 1.0
-    auto_conservative: bool = True
-    log_conservative_factor_lr: float = 1e-4
+    conservative_factor: float = 10.0
+    auto_conservative: bool = False
+    log_conservative_factor_lr: float = math.log(10.0)
     # Lagrange target τ for E_μ[Q] - E_β[Q] (sum of Q1+Q2 in this impl).
     conservative_target: float = 10.0 # follow the original paper.
+    deterministic_backup: bool = True # use entropy in target computation or not.
 
     gamma: float = 0.99
     tau: float = 0.005
@@ -93,7 +99,7 @@ class Agent:
         ).to(device)
 
         if self.cfg.auto_alpha:
-            self.entropy_target = -0.5 * action_example.shape[-1]
+            self.entropy_target = -action_example.shape[-1]
             self.log_alpha = torch.tensor(
                 self.cfg.log_alpha_init,
                 dtype=torch.float32,
@@ -184,7 +190,10 @@ class Agent:
         with torch.no_grad():
             next_actions, log_probs = self.actor(batch["next_observations"])
             next_values = self.critic_target(batch["next_observations"], next_actions)
-            target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.alpha * log_probs)
+            if self.cfg.deterministic_backup:
+                target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values)
+            else:
+                target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.alpha * log_probs)
         return target, next_values, log_probs
 
 
@@ -198,10 +207,6 @@ class Agent:
         repeated_observations = self._repeat_obs(observations)
         # sample actions from current policy, where log_probs shape [batch_size, N, 1]
         _, pi_log_probs, pi_q1, pi_q2 = self._policy_action_q(repeated_observations)
-        # pi_loss_q1 = log Σ_{i=1}^{N} exp(Q1(s, a) - log π(a|s))
-        pi_loss_q1 = torch.logsumexp(pi_q1 - pi_log_probs, dim=1).mean()
-        pi_loss_q2 = torch.logsumexp(pi_q2 - pi_log_probs, dim=1).mean()
-        pi_loss = pi_loss_q1 + pi_loss_q2
 
         # sample actions from uniform policy over the env action box
         unif = torch.rand(
@@ -215,18 +220,19 @@ class Agent:
         unif_log_probs = self._unif_log_prob
         unif_q1 = self.critic.critic1(repeated_observations, unif_actions)
         unif_q2 = self.critic.critic2(repeated_observations, unif_actions)
-        unif_loss_q1 = torch.logsumexp(unif_q1 - unif_log_probs, dim=1).mean()
-        unif_loss_q2 = torch.logsumexp(unif_q2 - unif_log_probs, dim=1).mean()
-        unif_loss = unif_loss_q1 + unif_loss_q2
 
-        conservative_loss = 0.5 * (pi_loss + unif_loss) + beta_loss
+        if self.cfg.penalty_joint_estimate:
+            penalty_q1 = torch.logsumexp(torch.cat([pi_q1 - pi_log_probs, unif_q1 - unif_log_probs], dim=1), dim=1).mean()
+            penalty_q2 = torch.logsumexp(torch.cat([pi_q2 - pi_log_probs, unif_q2 - unif_log_probs], dim=1), dim=1).mean()
+        else:
+            penalty_q1 = torch.logsumexp(pi_q1 - pi_log_probs, dim=1).mean() + torch.logsumexp(unif_q1 - unif_log_probs, dim=1).mean()
+            penalty_q2 = torch.logsumexp(pi_q2 - pi_log_probs, dim=1).mean() + torch.logsumexp(unif_q2 - unif_log_probs, dim=1).mean()
+
+        conservative_loss = penalty_q1 + penalty_q2 + beta_loss
+
         return conservative_loss, {
-            "train/cql_pi_loss_q1": scalar(pi_loss_q1),
-            "train/cql_pi_loss_q2": scalar(pi_loss_q2),
-            "train/cql_pi_loss": scalar(pi_loss),
-            "train/cql_unif_loss_q1": scalar(unif_loss_q1),
-            "train/cql_unif_loss_q2": scalar(unif_loss_q2),
-            "train/cql_unif_loss": scalar(unif_loss),
+            "train/cql_penalty_q1": scalar(penalty_q1),
+            "train/cql_penalty_q2": scalar(penalty_q2),
             "train/cql_beta_loss": scalar(beta_loss),
             "train/cql_conservative_loss": scalar(conservative_loss),
         }
@@ -315,7 +321,7 @@ class Agent:
         info.update(conserv_infos)
         info["train/conservative_factor"] = scalar(self.conservative_factor)
 
-        return 0.5 * loss + conservative_loss * self.conservative_factor.detach(), info, conservative_loss
+        return loss + conservative_loss * self.conservative_factor.detach(), info, conservative_loss
 
 
     def actor_loss(self, batch):
@@ -355,7 +361,7 @@ class Agent:
 
 
     def log_alpha_loss(self, log_probs):
-        loss = -(self.alpha * (log_probs.detach() + self.entropy_target)).mean()
+        loss = -(self.log_alpha * (log_probs.detach() + self.entropy_target)).mean()
         infos = {
             "train/log_alpha_loss": scalar(loss),
             "train/entropy_target": self.entropy_target,

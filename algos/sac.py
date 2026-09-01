@@ -68,7 +68,7 @@ class Agent:
         ).to(device)
 
         if self.cfg.auto_alpha:
-            self.entropy_target = -0.5 * action_example.shape[-1]
+            self.entropy_target = -action_example.shape[-1]
             self.log_alpha = torch.tensor(
                 self.cfg.log_alpha_init,
                 dtype=torch.float32,
@@ -161,7 +161,7 @@ class Agent:
 
 
     def log_alpha_loss(self, log_probs):
-        loss = -(self.alpha * (log_probs.detach() + self.entropy_target)).mean()
+        loss = -(self.log_alpha * (log_probs.detach() + self.entropy_target)).mean()
         infos = {
             "train/log_alpha_loss": scalar(loss),
             "train/entropy_target": self.entropy_target,

@@ -13,121 +13,170 @@ Official catalogs:
 
 ### PointMaze
 
-| Task | BCQ |
-|---|---|
-| `pointmaze-medium-navigate-singletask-v0` | |
-| `pointmaze-large-navigate-singletask-v0` | |
-| `pointmaze-giant-navigate-singletask-v0` | |
-| `pointmaze-teleport-navigate-singletask-v0` | |
+
+| Task                                        | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ------------------------------------------- | --- | ------ | ------ | --- | --- |
+| `pointmaze-medium-navigate-singletask-v0`   |     |        |        |     |     |
+| `pointmaze-large-navigate-singletask-v0`    |     |        |        |     |     |
+| `pointmaze-giant-navigate-singletask-v0`    |     |        |        |     |     |
+| `pointmaze-teleport-navigate-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### AntMaze
 
-| Task | BCQ |
-|---|---|
-| `antmaze-medium-navigate-singletask-v0` | |
-| `antmaze-large-navigate-singletask-v0` | |
-| `antmaze-giant-navigate-singletask-v0` | |
-| `antmaze-teleport-navigate-singletask-v0` | |
+
+| Task                                      | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ----------------------------------------- | --- | ------ | ------ | --- | --- |
+| `antmaze-medium-navigate-singletask-v0`   |     |        |        |     |     |
+| `antmaze-large-navigate-singletask-v0`    |     |        |        |     |     |
+| `antmaze-giant-navigate-singletask-v0`    |     |        |        |     |     |
+| `antmaze-teleport-navigate-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### HumanoidMaze
 
-| Task | BCQ |
-|---|---|
-| `humanoidmaze-medium-navigate-singletask-v0` | |
-| `humanoidmaze-large-navigate-singletask-v0` | |
-| `humanoidmaze-giant-navigate-singletask-v0` | |
-| `humanoidmaze-teleport-navigate-singletask-v0` | |
+
+| Task                                           | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ---------------------------------------------- | --- | ------ | ------ | --- | --- |
+| `humanoidmaze-medium-navigate-singletask-v0`   |     |        |        |     |     |
+| `humanoidmaze-large-navigate-singletask-v0`    |     |        |        |     |     |
+| `humanoidmaze-giant-navigate-singletask-v0`    |     |        |        |     |     |
+| `humanoidmaze-teleport-navigate-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### AntSoccer
 
-| Task | BCQ |
-|---|---|
-| `antsoccer-arena-navigate-singletask-v0` | |
-| `antsoccer-medium-navigate-singletask-v0` | |
+
+| Task                                      | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ----------------------------------------- | --- | ------ | ------ | --- | --- |
+| `antsoccer-arena-navigate-singletask-v0`  |     |        |        |     |     |
+| `antsoccer-medium-navigate-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### Cube
 
-| Task | BCQ |
-|---|---|
-| `cube-single-play-singletask-v0` | |
-| `cube-double-play-singletask-v0` | |
-| `cube-triple-play-singletask-v0` | |
-| `cube-quadruple-play-singletask-v0` | |
+
+| Task                                | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ----------------------------------- | --- | ------ | ------ | --- | --- |
+| `cube-single-play-singletask-v0`    |     |        |        |     |     |
+| `cube-double-play-singletask-v0`    |     |        |        |     |     |
+| `cube-triple-play-singletask-v0`    |     |        |        |     |     |
+| `cube-quadruple-play-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### Scene
 
-| Task | BCQ |
-|---|---|
-| `scene-play-singletask-v0` | |
+
+| Task                       | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| -------------------------- | --- | ------ | ------ | --- | --- |
+| `scene-play-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ### Puzzle
 
-| Task | BCQ |
-|---|---|
-| `puzzle-3x3-play-singletask-v0` | |
-| `puzzle-4x4-play-singletask-v0` | |
-| `puzzle-4x5-play-singletask-v0` | |
-| `puzzle-4x6-play-singletask-v0` | |
+
+| Task                            | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ------------------------------- | --- | ------ | ------ | --- | --- |
+| `puzzle-3x3-play-singletask-v0` |     |        |        |     |     |
+| `puzzle-4x4-play-singletask-v0` |     |        |        |     |     |
+| `puzzle-4x5-play-singletask-v0` |     |        |        |     |     |
+| `puzzle-4x6-play-singletask-v0` |     |        |        |     |     |
+
+
+
 
 ## Minari
 
+
+
 ### Gymnasium MuJoCo
 
-| Task | BCQ |
-|---|---|
-| `mujoco/halfcheetah/medium-v0` | |
-| `mujoco/halfcheetah/expert-v0` | |
-| `mujoco/halfcheetah/simple-v0` | |
-| `mujoco/hopper/medium-v0` | |
-| `mujoco/hopper/expert-v0` | |
-| `mujoco/hopper/simple-v0` | |
-| `mujoco/walker2d/medium-v0` | |
-| `mujoco/walker2d/expert-v0` | |
-| `mujoco/walker2d/simple-v0` | |
-| `mujoco/ant/medium-v0` | |
-| `mujoco/ant/expert-v0` | |
-| `mujoco/ant/simple-v0` | |
+
+| Task                           | BCQ   | CQL(H) | CQL(ρ) | TD3  | SAC |
+| ------------------------------ | ----- | ------ | ------ | ---- | --- |
+| `mujoco/halfcheetah/medium-v0` | 10282 |        |        | -403 | 318 |
+| `mujoco/halfcheetah/expert-v0` |       |        |        |      |     |
+| `mujoco/halfcheetah/simple-v0` |       |        |        |      |     |
+| `mujoco/hopper/medium-v0`      |       |        |        |      |     |
+| `mujoco/hopper/expert-v0`      |       |        |        |      |     |
+| `mujoco/hopper/simple-v0`      |       |        |        |      |     |
+| `mujoco/walker2d/medium-v0`    |       |        |        |      |     |
+| `mujoco/walker2d/expert-v0`    |       |        |        |      |     |
+| `mujoco/walker2d/simple-v0`    |       |        |        |      |     |
+| `mujoco/ant/medium-v0`         |       |        |        |      |     |
+| `mujoco/ant/expert-v0`         |       |        |        |      |     |
+| `mujoco/ant/simple-v0`         |       |        |        |      |     |
+
+
+
 
 ### PointMaze
 
-| Task | BCQ |
-|---|---|
-| `D4RL/pointmaze/umaze-v2` | |
-| `D4RL/pointmaze/medium-v2` | |
-| `D4RL/pointmaze/large-v2` | |
+
+| Task                       | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| -------------------------- | --- | ------ | ------ | --- | --- |
+| `D4RL/pointmaze/umaze-v2`  |     |        |        |     |     |
+| `D4RL/pointmaze/medium-v2` |     |        |        |     |     |
+| `D4RL/pointmaze/large-v2`  |     |        |        |     |     |
+
+
+
 
 ### AntMaze
 
-| Task | BCQ |
-|---|---|
-| `D4RL/antmaze/umaze-v1` | |
-| `D4RL/antmaze/umaze-diverse-v1` | |
-| `D4RL/antmaze/medium-play-v1` | |
-| `D4RL/antmaze/medium-diverse-v1` | |
-| `D4RL/antmaze/large-play-v1` | |
-| `D4RL/antmaze/large-diverse-v1` | |
+
+| Task                             | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| -------------------------------- | --- | ------ | ------ | --- | --- |
+| `D4RL/antmaze/umaze-v1`          |     |        |        |     |     |
+| `D4RL/antmaze/umaze-diverse-v1`  |     |        |        |     |     |
+| `D4RL/antmaze/medium-play-v1`    |     |        |        |     |     |
+| `D4RL/antmaze/medium-diverse-v1` |     |        |        |     |     |
+| `D4RL/antmaze/large-play-v1`     |     |        |        |     |     |
+| `D4RL/antmaze/large-diverse-v1`  |     |        |        |     |     |
+
+
+
 
 ### Adroit
 
-| Task | BCQ |
-|---|---|
-| `D4RL/pen/human-v2` | |
-| `D4RL/pen/cloned-v2` | |
-| `D4RL/pen/expert-v2` | |
-| `D4RL/door/human-v2` | |
-| `D4RL/door/cloned-v2` | |
-| `D4RL/door/expert-v2` | |
-| `D4RL/hammer/human-v2` | |
-| `D4RL/hammer/cloned-v2` | |
-| `D4RL/hammer/expert-v2` | |
-| `D4RL/relocate/human-v2` | |
-| `D4RL/relocate/cloned-v2` | |
-| `D4RL/relocate/expert-v2` | |
+
+| Task                      | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| ------------------------- | --- | ------ | ------ | --- | --- |
+| `D4RL/pen/human-v2`       |     |        |        |     |     |
+| `D4RL/pen/cloned-v2`      |     |        |        |     |     |
+| `D4RL/pen/expert-v2`      |     |        |        |     |     |
+| `D4RL/door/human-v2`      |     |        |        |     |     |
+| `D4RL/door/cloned-v2`     |     |        |        |     |     |
+| `D4RL/door/expert-v2`     |     |        |        |     |     |
+| `D4RL/hammer/human-v2`    |     |        |        |     |     |
+| `D4RL/hammer/cloned-v2`   |     |        |        |     |     |
+| `D4RL/hammer/expert-v2`   |     |        |        |     |     |
+| `D4RL/relocate/human-v2`  |     |        |        |     |     |
+| `D4RL/relocate/cloned-v2` |     |        |        |     |     |
+| `D4RL/relocate/expert-v2` |     |        |        |     |     |
+
+
+
 
 ### Kitchen
 
-| Task | BCQ |
-|---|---|
-| `D4RL/kitchen/complete-v2` | |
-| `D4RL/kitchen/partial-v2` | |
-| `D4RL/kitchen/mixed-v2` | |
+
+| Task                       | BCQ | CQL(H) | CQL(ρ) | TD3 | SAC |
+| -------------------------- | --- | ------ | ------ | --- | --- |
+| `D4RL/kitchen/complete-v2` |     |        |        |     |     |
+| `D4RL/kitchen/partial-v2`  |     |        |        |     |     |
+| `D4RL/kitchen/mixed-v2`    |     |        |        |     |     |
+
+

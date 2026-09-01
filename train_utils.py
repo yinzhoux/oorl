@@ -1,4 +1,13 @@
+import inspect
 import torch
+
+
+def make_agent(Agent, observation_example, action_example, cfg, *, device, action_space):
+    """Pass optional ctor kwargs (e.g. CQL's action_space) only if Agent accepts them."""
+    kwargs = {"device": device}
+    if "action_space" in inspect.signature(Agent.__init__).parameters:
+        kwargs["action_space"] = action_space
+    return Agent(observation_example, action_example, cfg, **kwargs)
 
 
 def scalar(x):

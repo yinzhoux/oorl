@@ -1,0 +1,410 @@
+"""
+CQL (Conservative Q-Learning), built on SAC.
+
+Conservative regularizer pushes down OOD Q(s, a) and up Q on dataset actions.
+Three estimators of the OOD term (cfg.conservative_type):
+    entropy: CQL(H) — logsumexp(Q - log μ) with μ = π and μ = Unif
+    kl1:     softmax-weighted E[Q] over π samples
+    kl2:     log-mean-exp of Q over π samples
+"""
+
+
+import copy
+import math
+from gymnasium.spaces.space import Space
+import torch
+import torch.nn as nn
+import numpy as np
+from dataclasses import dataclass
+
+from networks import StochasticActor, TwinCritic
+from train_utils import as_log_dict, scalar
+
+@dataclass
+class AlgoConfig:
+    name: str = "cql"
+    conservative_type: str = "entropy"
+    sample_n: int = 10
+    conservative_factor: float = 1.0
+    auto_conservative: bool = True
+    log_conservative_factor_lr: float = 1e-4
+    # Lagrange target τ for E_μ[Q] - E_β[Q] (sum of Q1+Q2 in this impl).
+    conservative_target: float = 10.0 # follow the original paper.
+
+    gamma: float = 0.99
+    tau: float = 0.005
+    actor_lr: float = 3e-5
+    critic_lr: float = 3e-4
+
+    log_alpha_init: float = float(np.log(0.1))
+    auto_alpha: bool = True
+    log_alpha_lr: float = 1e-4
+
+    activation = nn.GELU
+
+    # policy update delayed trick.(usually off in SAC)
+    actor_delayed: int = 1
+
+    actor_hidden_dims = [256, 256]
+    actor_post_process = torch.tanh # None or `torch.tanh`
+
+    critic_hidden_dims = [256, 256]
+    # clipped double Q trick.
+    critic_mode: str = "min" # or mean 
+
+
+class Agent:
+    def __init__(
+        self, 
+        observation_example,
+        action_example,
+        cfg: AlgoConfig,
+        action_space: Space,
+        *,
+        device: str = "cpu",
+    ):
+        self.cfg = cfg
+        self.device = device
+        self.action_space = action_space
+        self.action_dim = int(action_example.shape[-1])
+        self.action_low = torch.as_tensor(
+            np.asarray(action_space.low), dtype=torch.float32, device=device
+        )
+        self.action_high = torch.as_tensor(
+            np.asarray(action_space.high), dtype=torch.float32, device=device
+        )
+        # log Unif(low, high) density on R^{act_dim}, used by CQL(H) IS.
+        self._unif_log_prob = -torch.log(self.action_high - self.action_low).sum()
+
+        self.actor = StochasticActor(
+            action_example=action_example,
+            observation_example=observation_example,
+            post_process_module=cfg.actor_post_process,
+            activation=cfg.activation,
+            hidden_dims=cfg.actor_hidden_dims
+        ).to(device)
+
+        self.critic = TwinCritic(
+            observation_example=observation_example,
+            action_example=action_example,
+            activation=cfg.activation,
+            hidden_dims=cfg.critic_hidden_dims,
+            mode=cfg.critic_mode
+        ).to(device)
+
+        if self.cfg.auto_alpha:
+            self.entropy_target = -0.5 * action_example.shape[-1]
+            self.log_alpha = torch.tensor(
+                self.cfg.log_alpha_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=True
+            )
+            self.log_alpha_optimizer = torch.optim.Adam(
+                params=[
+                    {"params": [self.log_alpha], "lr": self.cfg.log_alpha_lr}
+                ]
+            )
+        else:
+            self.log_alpha = torch.tensor(
+                self.cfg.log_alpha_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=False
+            )
+
+        log_cf_init = float(np.log(self.cfg.conservative_factor))
+        if self.cfg.auto_conservative:
+            self.log_conservative_factor = torch.tensor(
+                log_cf_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=True,
+            )
+            self.log_conservative_factor_optimizer = torch.optim.Adam(
+                params=[
+                    {"params": [self.log_conservative_factor], "lr": self.cfg.log_conservative_factor_lr}
+                ]
+            )
+        else:
+            self.log_conservative_factor = torch.tensor(
+                log_cf_init,
+                dtype=torch.float32,
+                device=device,
+                requires_grad=False,
+            )
+
+        self.critic_target = copy.deepcopy(self.critic).to(device)
+
+        self.actor_optimizer = torch.optim.Adam(params=[
+            {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
+        ])
+        self.critic_optimizer = torch.optim.Adam(params=[
+            {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
+        ])
+
+        self._critic_update = 0
+
+
+    def _action(self, observation, a_low: float = 0.0, a_high: float = 0.0):
+        """
+        For rollout.
+        """
+        action, _ = self.actor(observation)
+        if a_low < a_high:
+            clipped_action = torch.clamp(action, min=a_low, max=a_high)
+            return clipped_action
+        else:
+            return action
+
+
+    def _repeat_obs(self, observations):
+        # [B, obs_dim] -> [B, N, obs_dim]
+        return observations[:, None, :].repeat_interleave(self.cfg.sample_n, dim=1)
+
+
+    def _dataset_q_loss(self, observations, actions):
+        """-E_{a ~ β}[Q1 + Q2], i.e. push Q up on dataset actions."""
+        q1 = self.critic.critic1(observations, actions)
+        q2 = self.critic.critic2(observations, actions)
+        return -q1.mean() - q2.mean(), q1, q2
+
+
+    def _policy_action_q(self, repeated_observations):
+        """N policy samples per state. Actor is detached: this is a critic regularizer."""
+        with torch.no_grad():
+            pi_actions, pi_log_probs = self.actor(repeated_observations)
+        pi_q1 = self.critic.critic1(repeated_observations, pi_actions)
+        pi_q2 = self.critic.critic2(repeated_observations, pi_actions)
+        return pi_actions, pi_log_probs, pi_q1, pi_q2
+
+
+    def compute_target(self, batch):
+        with torch.no_grad():
+            next_actions, log_probs = self.actor(batch["next_observations"])
+            next_values = self.critic_target(batch["next_observations"], next_actions)
+            target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * (next_values - self.alpha * log_probs)
+        return target, next_values, log_probs
+
+
+    def compute_entropy_conservative_loss(self, batch):
+        """CQL(H): log Σ exp(Q - log μ) for μ = π and μ = Unif, minus dataset Q."""
+        observations = batch["observations"]
+        beta_actions = batch["actions"]
+        beta_loss, _, _ = self._dataset_q_loss(observations, beta_actions)
+
+        # repeat observations N times [batch_size, N, obs_dim]
+        repeated_observations = self._repeat_obs(observations)
+        # sample actions from current policy, where log_probs shape [batch_size, N, 1]
+        _, pi_log_probs, pi_q1, pi_q2 = self._policy_action_q(repeated_observations)
+        # pi_loss_q1 = log Σ_{i=1}^{N} exp(Q1(s, a) - log π(a|s))
+        pi_loss_q1 = torch.logsumexp(pi_q1 - pi_log_probs, dim=1).mean()
+        pi_loss_q2 = torch.logsumexp(pi_q2 - pi_log_probs, dim=1).mean()
+        pi_loss = pi_loss_q1 + pi_loss_q2
+
+        # sample actions from uniform policy over the env action box
+        unif = torch.rand(
+            observations.shape[0],
+            self.cfg.sample_n,
+            self.action_dim,
+            device=observations.device,
+            dtype=observations.dtype,
+        )
+        unif_actions = self.action_low + unif * (self.action_high - self.action_low)
+        unif_log_probs = self._unif_log_prob
+        unif_q1 = self.critic.critic1(repeated_observations, unif_actions)
+        unif_q2 = self.critic.critic2(repeated_observations, unif_actions)
+        unif_loss_q1 = torch.logsumexp(unif_q1 - unif_log_probs, dim=1).mean()
+        unif_loss_q2 = torch.logsumexp(unif_q2 - unif_log_probs, dim=1).mean()
+        unif_loss = unif_loss_q1 + unif_loss_q2
+
+        conservative_loss = 0.5 * (pi_loss + unif_loss) + beta_loss
+        return conservative_loss, {
+            "train/cql_pi_loss_q1": scalar(pi_loss_q1),
+            "train/cql_pi_loss_q2": scalar(pi_loss_q2),
+            "train/cql_pi_loss": scalar(pi_loss),
+            "train/cql_unif_loss_q1": scalar(unif_loss_q1),
+            "train/cql_unif_loss_q2": scalar(unif_loss_q2),
+            "train/cql_unif_loss": scalar(unif_loss),
+            "train/cql_beta_loss": scalar(beta_loss),
+            "train/cql_conservative_loss": scalar(conservative_loss),
+        }
+
+
+    def compute_KL1_conservative_loss(self, batch):
+        """Softmax-weighted Q over π samples: E_{a ~ softmax(Q)}[Q]."""
+        observations = batch["observations"]
+        beta_actions = batch["actions"]
+        beta_loss, _, _ = self._dataset_q_loss(observations, beta_actions)
+
+        repeated_observations = self._repeat_obs(observations)
+        _, _, pi_q1, pi_q2 = self._policy_action_q(repeated_observations)
+
+        penalty_loss_q1 = (torch.softmax(pi_q1, dim=1) * pi_q1).sum(dim=1).mean()
+        penalty_loss_q2 = (torch.softmax(pi_q2, dim=1) * pi_q2).sum(dim=1).mean()
+        penalty_loss = penalty_loss_q1 + penalty_loss_q2
+
+        conservative_loss = penalty_loss + beta_loss
+        return conservative_loss, {
+            "train/cql_penalty_q1": scalar(penalty_loss_q1),
+            "train/cql_penalty_q2": scalar(penalty_loss_q2),
+            "train/cql_penalty": scalar(penalty_loss),
+            "train/cql_beta_loss": scalar(beta_loss),
+            "train/cql_conservative_loss": scalar(conservative_loss),
+        }
+
+
+    def compute_KL2_conservative_loss(self, batch):
+        """log(1/N Σ exp(Q)) over π samples."""
+        observations = batch["observations"]
+        beta_actions = batch["actions"]
+        beta_loss, _, _ = self._dataset_q_loss(observations, beta_actions)
+
+        repeated_observations = self._repeat_obs(observations)
+        _, _, pi_q1, pi_q2 = self._policy_action_q(repeated_observations)
+
+        log_n = math.log(self.cfg.sample_n)
+        penalty_loss_q1 = (torch.logsumexp(pi_q1, dim=1) - log_n).mean()
+        penalty_loss_q2 = (torch.logsumexp(pi_q2, dim=1) - log_n).mean()
+        penalty_loss = penalty_loss_q1 + penalty_loss_q2
+
+        conservative_loss = penalty_loss + beta_loss
+        return conservative_loss, {
+            "train/cql_penalty_q1": scalar(penalty_loss_q1),
+            "train/cql_penalty_q2": scalar(penalty_loss_q2),
+            "train/cql_penalty": scalar(penalty_loss),
+            "train/cql_beta_loss": scalar(beta_loss),
+            "train/cql_conservative_loss": scalar(conservative_loss),
+        }
+
+
+    def critic_loss(self, batch):
+        with torch.no_grad():
+            target, next_values, next_log_probs = self.compute_target(batch)
+        pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
+        pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
+        loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
+
+        ctype = self.cfg.conservative_type.lower()
+        if ctype == "entropy":
+            conservative_loss, conserv_infos = self.compute_entropy_conservative_loss(batch)
+        elif ctype == "kl1":
+            conservative_loss, conserv_infos = self.compute_KL1_conservative_loss(batch)
+        elif ctype == "kl2":
+            conservative_loss, conserv_infos = self.compute_KL2_conservative_loss(batch)
+        else:
+            raise ValueError(
+                f"Unknown conservative_type {self.cfg.conservative_type!r}. "
+                "Use 'entropy', 'kl1', or 'kl2'."
+            )
+
+        info = {
+            "train/critic_loss": scalar(loss),
+            "train/q1": scalar(pred_q1.mean()),
+            "train/q2": scalar(pred_q2.mean()),
+            "train/q_target": scalar(target.mean()),
+            "train/td_error": scalar((pred_q1 - target).abs().mean()),
+            "train/next_q": scalar(next_values.mean()),
+            "train/next_log_prob": scalar(next_log_probs.mean()),
+            "train/batch_mean_abs_action": scalar(batch["actions"].abs().mean()),
+            "train/batch_mean_reward": scalar(batch["rewards"].mean()),
+        }
+        info.update(conserv_infos)
+        info["train/conservative_factor"] = scalar(self.conservative_factor)
+
+        return 0.5 * loss + conservative_loss * self.conservative_factor.detach(), info, conservative_loss
+
+
+    def actor_loss(self, batch):
+        action, log_probs = self.actor(batch["observations"])
+        q = self.critic(batch["observations"], action)
+        loss = -q.mean() + self.alpha.detach() * log_probs.mean()
+        info = {
+            "train/actor_loss": scalar(loss),
+            "train/log_prob": scalar(log_probs.mean()),
+            "train/entropy": scalar((-log_probs).mean()),
+            "train/q": scalar(q.mean()),
+            "train/policy_abs_action": scalar(action.abs().mean()),
+            "train/alpha": scalar(self.alpha),
+        }
+        return loss, info, log_probs
+
+
+    @property
+    def alpha(self):
+        return self.log_alpha.exp()
+
+
+    @property
+    def conservative_factor(self):
+        return self.log_conservative_factor.exp()
+
+
+    def log_conservative_factor_loss(self, conservative_loss):
+        # Dual of max_α α (gap - τ): min -α (gap - τ). Increase α when gap > τ.
+        loss = -(self.conservative_factor * (conservative_loss.detach() - self.cfg.conservative_target))
+        infos = {
+            "train/log_conservative_factor_loss": scalar(loss),
+            "train/conservative_target": self.cfg.conservative_target,
+            "train/conservative_gap": scalar(conservative_loss),
+        }
+        return loss, infos
+
+
+    def log_alpha_loss(self, log_probs):
+        loss = -(self.alpha * (log_probs.detach() + self.entropy_target)).mean()
+        infos = {
+            "train/log_alpha_loss": scalar(loss),
+            "train/entropy_target": self.entropy_target,
+        }
+        return loss, infos
+
+
+    def update(self, batch):
+        infos = {}
+        self._critic_update += 1
+
+        critic_loss, critic_info, conservative_loss = self.critic_loss(batch)
+        self.critic_optimizer.zero_grad()
+        critic_loss.backward()
+        self.critic_optimizer.step()
+        infos.update(critic_info)
+
+        if self.cfg.auto_conservative:
+            log_cf_loss, log_cf_info = self.log_conservative_factor_loss(conservative_loss)
+            self.log_conservative_factor_optimizer.zero_grad()
+            log_cf_loss.backward()
+            self.log_conservative_factor_optimizer.step()
+            infos.update(log_cf_info)
+
+        if self._critic_update % self.cfg.actor_delayed == 0:
+            actor_loss, actor_info, log_probs = self.actor_loss(batch)
+            self.actor_optimizer.zero_grad()
+            actor_loss.backward()
+            self.actor_optimizer.step()
+            infos.update(actor_info)
+
+            if self.cfg.auto_alpha:
+                log_alpha_loss, log_alpha_info = self.log_alpha_loss(log_probs)
+                self.log_alpha_optimizer.zero_grad()
+                log_alpha_loss.backward()
+                self.log_alpha_optimizer.step()
+                infos.update(log_alpha_info)
+
+            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+
+        return as_log_dict(infos)
+
+
+    def get_rollout_policy(self, explore=True):
+        def func(observation):
+            if isinstance(observation, np.ndarray):
+                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+            with torch.no_grad():
+                if explore:
+                    return self._action(observation)
+                else:
+                    action = self.actor(observation, deterministic=True)
+                    return action
+        return func

@@ -99,7 +99,7 @@ def main():
             observation = next_observation
 
         # online update
-        if buffer._curr_size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
+        if buffer.size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
             update_cnt += 1
             info = agent.update(buffer.sample(train_cfg.batch_size))
             if update_cnt % train_cfg.log_freq == 0:

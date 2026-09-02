@@ -1,35 +1,103 @@
-"""Offline dataset loaders (OGBench / Minari) and batch sampling."""
+"""Load OGBench / Minari into a single transition schema, then store in Buffer."""
+
+from dataclasses import dataclass
 
 import numpy as np
-import torch
+
+from buffer import Buffer, TRANSITION_KEYS
 
 
-def sample_batch(dataset, batch_size: int, device: str):
-    n = dataset["observations"].shape[0]
-    idx = np.random.randint(0, n, size=batch_size)
+def train_reward(suite: str, task_name: str, rewards):
+    """Relabel rewards used for training (eval env is never wrapped).
 
-    def to_t(x, unsqueeze=False):
-        t = torch.as_tensor(x[idx], dtype=torch.float32, device=device)
-        if unsqueeze and t.ndim == 1:
-            t = t.unsqueeze(-1)
-        return t
+    Minari AntMaze: dataset/env reward is 0/1 sparse; subtract 1 so Q sees a
+    remaining cost-to-goal instead of collapsing on all-zero batches.
+    """
+    x = np.asarray(rewards, dtype=np.float32)
+    if suite == "minari" and "antmaze" in task_name.lower():
+        x = x - 1.0
+    if x.ndim == 0:
+        return float(x)
+    return x
 
-    # masks: 0 = no bootstrap (task complete / true terminal), 1 = bootstrap.
-    # Agents use (1 - terminated) for bootstrap, so terminated = 1 - masks.
-    if "masks" in dataset:
-        terminated = 1.0 - to_t(dataset["masks"], unsqueeze=True)
+
+def _eval_metric(suite: str) -> str:
+    return "success_rate" if suite == "ogbench" else "return"
+
+
+def _as_float(x):
+    return np.asarray(x, dtype=np.float32)
+
+
+def _as_col(x):
+    t = _as_float(x).reshape(-1)
+    return t[:, None]
+
+
+def canonicalize(raw: dict) -> dict:
+    """Normalize suite-specific dumps to Buffer keys.
+
+    agents bootstrap with (1 - terminated). truncated is timeout-only.
+    """
+    if "rewards" not in raw or "next_observations" not in raw:
+        raise ValueError(
+            "Offline entry expects rewards / next_observations. "
+            f"keys={list(raw.keys())}"
+        )
+
+    observations = _flatten_obs_seq(raw["observations"])
+    next_observations = _flatten_obs_seq(raw["next_observations"])
+    actions = _as_float(raw["actions"])
+    rewards = _as_col(raw["rewards"])
+
+    if "terminated" in raw and "truncated" in raw:
+        terminated = _as_col(raw["terminated"])
+        truncated = _as_col(raw["truncated"])
+    elif "masks" in raw:
+        # OGBench-style: masks=1 bootstrap, terminals=episode end (done).
+        terminated = 1.0 - _as_col(raw["masks"])
+        done = _as_col(raw["terminals"]) if "terminals" in raw else terminated
+        truncated = np.clip(done - terminated, 0.0, 1.0)
+    elif "terminals" in raw:
+        terminated = _as_col(raw["terminals"])
+        truncated = np.zeros_like(terminated)
     else:
-        terminated = to_t(dataset["terminals"], unsqueeze=True)
+        raise ValueError(
+            "Dataset needs terminated/truncated, masks, or terminals. "
+            f"keys={list(raw.keys())}"
+        )
 
     return {
-        "observations": to_t(dataset["observations"]),
-        "actions": to_t(dataset["actions"]),
-        "next_observations": to_t(dataset["next_observations"]),
-        "rewards": to_t(dataset["rewards"], unsqueeze=True),
+        "observations": observations,
+        "actions": actions,
+        "next_observations": next_observations,
+        "rewards": rewards,
         "terminated": terminated,
-        "truncated": to_t(dataset["terminals"], unsqueeze=True),
-        "done": to_t(dataset["terminals"], unsqueeze=True),
+        "truncated": truncated,
     }
+
+
+@dataclass
+class OfflineEnv:
+    env: object
+    eval_env: object
+    dataset: dict
+    suite: str
+    task_name: str
+
+    @property
+    def eval_metric(self) -> str:
+        return _eval_metric(self.suite)
+
+    def train_reward(self, reward):
+        return train_reward(self.suite, self.task_name, reward)
+
+    def make_buffer(self, train_device: str, buffer_device: str = "cpu") -> Buffer:
+        return Buffer.from_dataset(
+            self.dataset,
+            train_device=train_device,
+            buffer_device=buffer_device,
+        )
 
 
 def _load_ogbench(task_name: str, dataset_dir: str):
@@ -78,9 +146,8 @@ def _maybe_flatten_obs_env(env):
     return FlattenDictObs(env)
 
 
-def _minari_to_transitions(dataset, task_name: str) -> dict:
-    obs_list, act_list, next_list, rew_list, mask_list, done_list = [], [], [], [], [], []
-    antmaze = "antmaze" in task_name.lower()
+def _minari_to_transitions(dataset) -> dict:
+    obs_list, act_list, next_list, rew_list, term_list, trunc_list = [], [], [], [], [], []
 
     for episode in dataset.iterate_episodes():
         obs = _flatten_obs_seq(episode.observations)
@@ -100,23 +167,20 @@ def _minari_to_transitions(dataset, task_name: str) -> dict:
                 f"Minari episode obs/action length mismatch: obs={obs.shape}, actions={actions.shape}"
             )
 
-        if antmaze:
-            rewards = rewards - 1.0
-
         obs_list.append(obs)
         act_list.append(actions)
         next_list.append(next_obs)
         rew_list.append(rewards)
-        mask_list.append(1.0 - terms)
-        done_list.append(np.maximum(terms, truncs))
+        term_list.append(terms)
+        trunc_list.append(truncs)
 
     return {
         "observations": np.concatenate(obs_list, axis=0),
         "actions": np.concatenate(act_list, axis=0),
         "next_observations": np.concatenate(next_list, axis=0),
         "rewards": np.concatenate(rew_list, axis=0),
-        "masks": np.concatenate(mask_list, axis=0),
-        "terminals": np.concatenate(done_list, axis=0),
+        "terminated": np.concatenate(term_list, axis=0),
+        "truncated": np.concatenate(trunc_list, axis=0),
     }
 
 
@@ -143,21 +207,29 @@ def _load_minari(task_name: str):
 
     env = _maybe_flatten_obs_env(env)
     eval_env = _maybe_flatten_obs_env(eval_env)
-    train_dataset = _minari_to_transitions(dataset, task_name)
+    train_dataset = _minari_to_transitions(dataset)
     return env, eval_env, train_dataset
 
 
-def make_offline_env(suite: str, task_name: str, dataset_dir: str = "./.ogbench"):
+def make_offline_env(suite: str, task_name: str, dataset_dir: str = "./.ogbench") -> OfflineEnv:
     if suite == "ogbench":
-        env, eval_env, train_dataset = _load_ogbench(task_name, dataset_dir)
+        env, eval_env, raw = _load_ogbench(task_name, dataset_dir)
+        env = _maybe_flatten_obs_env(env)
+        eval_env = _maybe_flatten_obs_env(eval_env)
     elif suite == "minari":
-        env, eval_env, train_dataset = _load_minari(task_name)
+        env, eval_env, raw = _load_minari(task_name)
     else:
         raise ValueError(f"Unknown suite {suite}. Use 'ogbench' or 'minari'.")
 
-    if "rewards" not in train_dataset or "next_observations" not in train_dataset:
-        raise ValueError(
-            "Offline entry expects a dataset with rewards / next_observations. "
-            f"keys={list(train_dataset.keys())}"
-        )
-    return env, eval_env, train_dataset
+    dataset = canonicalize(raw)
+    dataset["rewards"] = _as_col(train_reward(suite, task_name, dataset["rewards"]))
+    missing = [k for k in TRANSITION_KEYS if k not in dataset]
+    if missing:
+        raise ValueError(f"Canonical dataset missing {missing}. keys={list(dataset.keys())}")
+    return OfflineEnv(
+        env=env,
+        eval_env=eval_env,
+        dataset=dataset,
+        suite=suite,
+        task_name=task_name,
+    )

@@ -9,7 +9,7 @@ Offline suites: **OGBench** and **Minari**. Score tables: [benchmark.md](benchma
 - Paper: [arXiv:2410.20092](https://arxiv.org/abs/2410.20092)
 - Docs / ids: [github.com/seohongpark/ogbench](https://github.com/seohongpark/ogbench) · [project page](https://seohong.me/projects/ogbench/)
 
-We use **singletask** only (`suite='ogbench'`). Format `{env}-{dataset}-singletask[-taskN]-v0`; omit `-taskN` for the default goal. Load via `ogbench.make_env_and_datasets`, cache `./.ogbench`. Horizon is the registered env `max_episode_steps` (not overridden). Bootstrap uses `masks` (mapped to `terminated = 1 - masks`). Eval metric: **success rate**. Data is not collected by a task expert.
+We use **singletask** only (`suite='ogbench'`). Format `{env}-{dataset}-singletask[-taskN]-v0`; omit `-taskN` for the default goal. Load via `ogbench.make_env_and_datasets`, cache `./.ogbench`. Horizon is the registered env `max_episode_steps` (not overridden). After load, data is canonicalized to gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). Eval metric: **success rate**. Data is not collected by a task expert.
 
 ### Characteristics
 
@@ -138,7 +138,7 @@ Default `-taskN` if omitted: mazes `task1`, soccer `task4`, cube/scene `task2`, 
 - Catalog: [minari.farama.org](https://minari.farama.org/) · [MuJoCo](https://minari.farama.org/datasets/mujoco/) · [D4RL group](https://minari.farama.org/datasets/D4RL/)
 - D4RL paper: [arXiv:2004.07219](https://arxiv.org/abs/2004.07219)
 
-Bootstrap: `masks = 1 - terminations`. GoalEnv dict obs are flattened to `observation`. Horizon is the recovered env's official `max_episode_steps`. Eval metric: **episode return**.
+Stored as gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). GoalEnv dict obs are flattened to `observation`. Horizon is the recovered env's official `max_episode_steps`. Eval metric: **episode return**. AntMaze `rewards - 1` is applied once in `train_reward()` at load (and again on online `append`).
 
 ### Characteristics
 

@@ -73,6 +73,20 @@ class StochasticActor(nn.Module):
         return action, log_probs.sum(dim=-1, keepdim=True)
 
 
+    def log_probs(self, observation, action):
+        mean = self.mean_net(observation)
+        log_std = self.log_std_net(observation)
+        log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
+        dist = torch.distributions.Normal(mean, log_std.exp())
+        if self.post_process_module != None:
+            action = torch.clamp(action, -1+1e-6, 1-1e-6)
+            transformed_action = torch.atanh(action)
+            log_probs = dist.log_prob(transformed_action)
+            log_probs -= torch.log(1 - action.pow(2) + 1e-6)
+        else:
+            log_probs = dist.log_prob(action)
+        return log_probs.sum(dim=-1, keepdim=True)
+
 
 class BackboneSharedStochasticActor(nn.Module):
     def __init__(
@@ -127,6 +141,21 @@ class BackboneSharedStochasticActor(nn.Module):
             )
 
         return action, log_probs.sum(dim=-1, keepdim=True)
+
+    def log_probs(self, observation, action):
+        feature = self.feat_net(observation)
+        mean = self.mean_net(feature)
+        log_std = self.log_std_net(feature)
+        log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
+        dist = torch.distributions.Normal(mean, log_std.exp())
+        if self.post_process_module != None:
+            action = torch.clamp(action, -1+1e-6, 1-1e-6)
+            transformed_action = torch.atanh(action)
+            log_probs = dist.log_prob(transformed_action)
+            log_probs -= torch.log(1 - action.pow(2) + 1e-6)
+        else:
+            log_probs = dist.log_prob(action)
+        return log_probs.sum(dim=-1, keepdim=True)
 
 
 class Critic(nn.Module):

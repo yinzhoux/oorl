@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import tqdm
 
 from algos import choose_algo
-from offline_data import make_offline_env, sample_batch
+from offline_data import make_offline_env
 from train_utils import TimeStats, eval, init_wandb, make_agent
 
 
@@ -12,7 +12,7 @@ from train_utils import TimeStats, eval, init_wandb, make_agent
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'cql'
+    algo_name: str = 'awac'
     # suite: str = 'ogbench'  # ogbench | minari
     # task_name: str = 'scene-play-singletask-v0'
     suite: str = 'minari'
@@ -28,7 +28,7 @@ class TrainConfig:
     eval_freq: int = 10000 # policy update times
     eval_episodes: int = 10
 
-    train_device: str = 'cuda'
+    train_device: str = 'mps'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
 
@@ -38,20 +38,21 @@ def main():
     algo = choose_algo(train_cfg.algo_name)
     algo_cfg = algo.AlgoConfig()
 
-    env, eval_env, train_dataset = make_offline_env(
+    off = make_offline_env(
         train_cfg.suite,
         train_cfg.task_name,
         train_cfg.dataset_dir,
     )
+    replay = off.make_buffer(train_device=train_cfg.train_device)
     train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
 
     agent = make_agent(
         algo.Agent,
-        train_dataset["observations"][0],
-        train_dataset["actions"][0],
+        replay.observation_example,
+        replay.action_example,
         algo_cfg,
         device=train_cfg.train_device,
-        action_space=env.action_space,
+        action_space=off.env.action_space,
     )
 
     run = init_wandb(
@@ -71,7 +72,7 @@ def main():
         update_cnt = i + 1
 
         with loop_stats.span("sample"):
-            batch = sample_batch(train_dataset, train_cfg.batch_size, train_cfg.train_device)
+            batch = replay.sample(train_cfg.batch_size)
         with loop_stats.span("update"):
             info = agent.update(batch)
         if update_cnt % train_cfg.log_freq == 0:
@@ -83,10 +84,10 @@ def main():
         if update_cnt % train_cfg.eval_freq == 0:
             with loop_stats.span("eval"):
                 info = eval(
-                    eval_env,
+                    off.eval_env,
                     agent.get_rollout_policy(explore=False),
                     episode_cnt=train_cfg.eval_episodes,
-                    metric="success_rate" if train_cfg.suite == "ogbench" else "return",
+                    metric=off.eval_metric,
                 )
             infos.update(info)
             infos.update(loop_stats.flush())

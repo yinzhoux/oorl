@@ -18,7 +18,7 @@ import numpy as np
 from dataclasses import dataclass
 import math
 
-from networks import StochasticActor, TwinCritic
+from networks import StochasticActor, TwinCritic, BackboneSharedStochasticActor
 from train_utils import TimeStats, as_log_dict, scalar
 
 @dataclass
@@ -46,12 +46,13 @@ class AlgoConfig:
     auto_alpha: bool = True
     log_alpha_lr: float = 1e-4
 
-    activation = nn.GELU
+    activation = nn.ReLU
 
     # policy update delayed trick.(usually off in SAC)
     actor_delayed: int = 1
-
-    actor_hidden_dims = [256, 256]
+    
+    use_backbone_shared_actor: bool = True
+    actor_hidden_dims = [256, 256, 256]
     actor_post_process = torch.tanh # None or `torch.tanh`
 
     critic_hidden_dims = [256, 256]
@@ -82,7 +83,12 @@ class Agent:
         # log Unif(low, high) density on R^{act_dim}, used by CQL(H) IS.
         self._unif_log_prob = -torch.log(self.action_high - self.action_low).sum()
 
-        self.actor = StochasticActor(
+        if self.cfg.use_backbone_shared_actor:
+            actor_cls = BackboneSharedStochasticActor
+        else:
+            actor_cls = StochasticActor
+
+        self.actor = actor_cls(
             action_example=action_example,
             observation_example=observation_example,
             post_process_module=cfg.actor_post_process,

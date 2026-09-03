@@ -53,7 +53,7 @@ class AlgoConfig:
     
     use_backbone_shared_actor: bool = True
     actor_hidden_dims = [256, 256, 256]
-    actor_post_process = torch.tanh # None or `torch.tanh`
+    actor_post_process = torch.tanh  # None | torch.tanh | network_utils.clamp
 
     critic_hidden_dims = [256, 256, 256]
     # clipped double Q trick.

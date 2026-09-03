@@ -11,6 +11,8 @@ Three estimators of the OOD term (cfg.conservative_type):
 
 import copy
 import math
+from typing import Callable, Optional
+
 from gymnasium.spaces.space import Space
 import torch
 import torch.nn as nn
@@ -53,7 +55,7 @@ class AlgoConfig:
     
     use_backbone_shared_actor: bool = True
     actor_hidden_dims = [256, 256, 256]
-    actor_post_process = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
 
     critic_hidden_dims = [256, 256, 256]
     # clipped double Q trick.

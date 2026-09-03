@@ -7,6 +7,8 @@ Standard TD3 algorithm:
 
 
 import copy
+from typing import Callable, Optional
+
 import torch
 import torch.nn as nn
 import numpy as np
@@ -37,7 +39,7 @@ class AlgoConfig:
     c: float = 0.1
 
     actor_hidden_dims = [256, 256]
-    actor_post_process = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
 
     action_clamp: bool = False
     action_low: float = 0.0

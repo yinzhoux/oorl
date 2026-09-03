@@ -4,6 +4,8 @@ AWAC.
 
 
 import copy
+from typing import Callable, Optional
+
 import torch
 import torch.nn as nn
 import numpy as np
@@ -28,7 +30,7 @@ class AlgoConfig:
     actor_delayed: int = 1
 
     actor_hidden_dims = [256, 256]
-    actor_post_process = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
 
     critic_hidden_dims = [256, 256]
     # clipped double Q trick.

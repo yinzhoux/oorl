@@ -12,7 +12,7 @@ from train_utils import TimeStats, eval, init_wandb, make_agent
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'awac'
+    algo_name: str = 'iql'
     # suite: str = 'ogbench'  # ogbench | minari
     # task_name: str = 'scene-play-singletask-v0'
     suite: str = 'minari'
@@ -28,7 +28,7 @@ class TrainConfig:
     eval_freq: int = 10000 # policy update times
     eval_episodes: int = 10
 
-    train_device: str = 'mps'
+    train_device: str = 'cuda'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
 
@@ -60,6 +60,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
+        group="offline"
     )
 
     loop_stats = TimeStats(sync_cuda=train_cfg.time_sync_cuda)

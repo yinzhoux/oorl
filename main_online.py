@@ -58,6 +58,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
+        group="online"
     )
 
     # Online training

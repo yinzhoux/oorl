@@ -81,7 +81,7 @@ def as_wandb_config(cfg) -> dict:
     return {k: _wandb_value(v) for k, v in out.items()}
 
 
-def init_wandb(*, project: str, name: str, train_cfg, algo_cfg):
+def init_wandb(*, project: str, name: str, train_cfg, algo_cfg, group: str = "offline"):
     run = wandb.init(
         project=project,
         name=name,
@@ -90,6 +90,7 @@ def init_wandb(*, project: str, name: str, train_cfg, algo_cfg):
             "algo": as_wandb_config(algo_cfg),
         },
         save_code=True,
+        group=group
     )
     run.log_code(
         ".",

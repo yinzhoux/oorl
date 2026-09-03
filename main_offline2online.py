@@ -35,7 +35,7 @@ class TrainConfig:
     eval_episodes: int = 10
 
     buffer_device: str = 'cpu'
-    train_device: str = 'mps'
+    train_device: str = 'cuda'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
 
@@ -74,6 +74,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
+        group="offline2online"
     )
 
     loop_stats = TimeStats(sync_cuda=train_cfg.time_sync_cuda)

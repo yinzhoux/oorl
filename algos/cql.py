@@ -55,7 +55,7 @@ class AlgoConfig:
     actor_hidden_dims = [256, 256, 256]
     actor_post_process = torch.tanh # None or `torch.tanh`
 
-    critic_hidden_dims = [256, 256]
+    critic_hidden_dims = [256, 256, 256]
     # clipped double Q trick.
     critic_mode: str = "min" # or mean 
 
@@ -183,12 +183,14 @@ class Agent:
         return -q1.mean() - q2.mean(), q1, q2
 
 
-    def _policy_action_q(self, repeated_observations):
+    def _policy_action_q(self, repeated_observations, query_observations=None):
         """N policy samples per state. Actor is detached: this is a critic regularizer."""
+        if query_observations == None:
+            query_observations = repeated_observations
         with torch.no_grad():
             pi_actions, pi_log_probs = self.actor(repeated_observations)
-        pi_q1 = self.critic.critic1(repeated_observations, pi_actions)
-        pi_q2 = self.critic.critic2(repeated_observations, pi_actions)
+        pi_q1 = self.critic.critic1(query_observations, pi_actions)
+        pi_q2 = self.critic.critic2(query_observations, pi_actions)
         return pi_actions, pi_log_probs, pi_q1, pi_q2
 
 
@@ -206,13 +208,16 @@ class Agent:
     def compute_entropy_conservative_loss(self, batch):
         """CQL(H): log Σ exp(Q - log μ) for μ = π and μ = Unif, minus dataset Q."""
         observations = batch["observations"]
+        next_observations = batch["next_observations"]
         beta_actions = batch["actions"]
         beta_loss, _, _ = self._dataset_q_loss(observations, beta_actions)
 
         # repeat observations N times [batch_size, N, obs_dim]
         repeated_observations = self._repeat_obs(observations)
+        repeated_next_observations = self._repeat_obs(next_observations)
         # sample actions from current policy, where log_probs shape [batch_size, N, 1]
         _, pi_log_probs, pi_q1, pi_q2 = self._policy_action_q(repeated_observations)
+        _, next_pi_log_probs, next_pi_q1, next_pi_q2 = self._policy_action_q(repeated_next_observations, repeated_observations)
 
         # sample actions from uniform policy over the env action box
         unif = torch.rand(
@@ -228,15 +233,25 @@ class Agent:
         unif_q2 = self.critic.critic2(repeated_observations, unif_actions)
 
         if self.cfg.penalty_joint_estimate:
-            penalty_q1 = torch.logsumexp(torch.cat([pi_q1 - pi_log_probs, unif_q1 - unif_log_probs], dim=1), dim=1).mean()
-            penalty_q2 = torch.logsumexp(torch.cat([pi_q2 - pi_log_probs, unif_q2 - unif_log_probs], dim=1), dim=1).mean()
+            penalty_q1 = torch.logsumexp(torch.cat([
+                pi_q1 - pi_log_probs, 
+                next_pi_q1 - next_pi_log_probs,
+                unif_q1 - unif_log_probs
+            ], dim=1), dim=1).mean()
+            penalty_q2 = torch.logsumexp(torch.cat([
+                pi_q2 - pi_log_probs, 
+                next_pi_q2 - next_pi_log_probs,
+                unif_q2 - unif_log_probs
+            ], dim=1), dim=1).mean()
         else:
-            penalty_q1 = 0.5 * (
+            penalty_q1 = 0.333 * (
                 torch.logsumexp(pi_q1 - pi_log_probs, dim=1).mean()
+                + torch.logsumexp(next_pi_q1 - next_pi_log_probs, dim=1).mean()
                 + torch.logsumexp(unif_q1 - unif_log_probs, dim=1).mean()
             )
-            penalty_q2 = 0.5 * (
+            penalty_q2 = 0.333 * (
                 torch.logsumexp(pi_q2 - pi_log_probs, dim=1).mean()
+                + torch.logsumexp(next_pi_q2 - next_pi_log_probs, dim=1).mean()
                 + torch.logsumexp(unif_q2 - unif_log_probs, dim=1).mean()
             )
 

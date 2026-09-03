@@ -150,15 +150,15 @@ class Agent:
         self.critic_optimizer.step()
         infos.update(critic_info)
 
+        for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+            param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+
         if self._critic_update % self.cfg.actor_delayed == 0:
             actor_loss, actor_info, log_probs = self.actor_loss(batch)
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
             self.actor_optimizer.step()
             infos.update(actor_info)
-
-            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
         return as_log_dict(infos)
 

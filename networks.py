@@ -203,3 +203,19 @@ class TwinCritic(nn.Module):
             return torch.min(twinkle, dim=-1, keepdim=True).values
         elif self.mode == "mean":
             return torch.mean(twinkle, dim=-1, keepdim=True)
+
+
+class ValueNet(nn.Module):
+    def __init__(
+        self,
+        observation_example, 
+        activation = nn.GELU,
+        hidden_dims: Tuple[int] = [256, 256]
+    ):
+        super().__init__()
+
+        net_dims = [observation_example.shape[0], *hidden_dims, 1]
+        self.net = make_mlp(net_dims, activation)
+
+    def forward(self, observation):
+        return self.net(observation)

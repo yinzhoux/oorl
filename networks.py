@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 from typing import Tuple
 
-from network_utils import make_mlp
+from network_utils import apply_action_post_process, log_prob_for_action, make_mlp
 
 
 class DeterministicActor(nn.Module):
@@ -61,14 +61,14 @@ class StochasticActor(nn.Module):
         log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
 
         dist = torch.distributions.Normal(mean, log_std.exp())
-        action = dist.rsample()
-        log_probs = dist.log_prob(action)
-
-        if self.post_process_module != None:
-            action = self.post_process_module(action)
-            log_probs -= torch.log(
-                1 - action.pow(2) + 1e-6
-            )
+        raw_action = dist.rsample()
+        log_probs = dist.log_prob(raw_action)
+        action, log_probs = apply_action_post_process(
+            raw_action,
+            log_probs,
+            self.post_process_module,
+            pre_action=raw_action,
+        )
 
         return action, log_probs.sum(dim=-1, keepdim=True)
 
@@ -78,13 +78,7 @@ class StochasticActor(nn.Module):
         log_std = self.log_std_net(observation)
         log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
         dist = torch.distributions.Normal(mean, log_std.exp())
-        if self.post_process_module != None:
-            action = torch.clamp(action, -1+1e-6, 1-1e-6)
-            transformed_action = torch.atanh(action)
-            log_probs = dist.log_prob(transformed_action)
-            log_probs -= torch.log(1 - action.pow(2) + 1e-6)
-        else:
-            log_probs = dist.log_prob(action)
+        log_probs = log_prob_for_action(dist, action, self.post_process_module)
         return log_probs.sum(dim=-1, keepdim=True)
 
 
@@ -131,14 +125,14 @@ class BackboneSharedStochasticActor(nn.Module):
         log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
 
         dist = torch.distributions.Normal(mean, log_std.exp())
-        action = dist.rsample()
-        log_probs = dist.log_prob(action)
-
-        if self.post_process_module != None:
-            action = self.post_process_module(action)
-            log_probs -= torch.log(
-                1 - action.pow(2) + 1e-6
-            )
+        raw_action = dist.rsample()
+        log_probs = dist.log_prob(raw_action)
+        action, log_probs = apply_action_post_process(
+            raw_action,
+            log_probs,
+            self.post_process_module,
+            pre_action=raw_action,
+        )
 
         return action, log_probs.sum(dim=-1, keepdim=True)
 
@@ -148,13 +142,7 @@ class BackboneSharedStochasticActor(nn.Module):
         log_std = self.log_std_net(feature)
         log_std = torch.clamp(log_std, self.log_std_min, self.log_std_max)
         dist = torch.distributions.Normal(mean, log_std.exp())
-        if self.post_process_module != None:
-            action = torch.clamp(action, -1+1e-6, 1-1e-6)
-            transformed_action = torch.atanh(action)
-            log_probs = dist.log_prob(transformed_action)
-            log_probs -= torch.log(1 - action.pow(2) + 1e-6)
-        else:
-            log_probs = dist.log_prob(action)
+        log_probs = log_prob_for_action(dist, action, self.post_process_module)
         return log_probs.sum(dim=-1, keepdim=True)
 
 
@@ -203,3 +191,19 @@ class TwinCritic(nn.Module):
             return torch.min(twinkle, dim=-1, keepdim=True).values
         elif self.mode == "mean":
             return torch.mean(twinkle, dim=-1, keepdim=True)
+
+
+class ValueNet(nn.Module):
+    def __init__(
+        self,
+        observation_example, 
+        activation = nn.GELU,
+        hidden_dims: Tuple[int] = [256, 256]
+    ):
+        super().__init__()
+
+        net_dims = [observation_example.shape[0], *hidden_dims, 1]
+        self.net = make_mlp(net_dims, activation)
+
+    def forward(self, observation):
+        return self.net(observation)

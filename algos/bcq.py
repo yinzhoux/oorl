@@ -14,7 +14,7 @@ import numpy as np
 from dataclasses import dataclass
 
 from networks import TwinCritic
-from train_utils import as_log_dict, scalar
+from train_utils import TimeStats, as_log_dict, scalar
 from network_utils import make_mlp
 from .modules.vae import ConditionalVAE
 
@@ -107,6 +107,7 @@ class Agent:
         ])
 
         self._critic_update = 0
+        self.time_stats = TimeStats()
 
 
     def _clamp_action(self, action):
@@ -192,33 +193,34 @@ class Agent:
         infos = {}
         self._critic_update += 1
 
-        # update cvae
-        cvae_loss, cvae_info = self.cvae.loss(batch["observations"], batch["actions"])
-        self.cvae_optimizer.zero_grad()
-        cvae_loss.backward()
-        self.cvae_optimizer.step()
+        with self.time_stats.span("cvae"):
+            cvae_loss, cvae_info = self.cvae.loss(batch["observations"], batch["actions"])
+            self.cvae_optimizer.zero_grad()
+            cvae_loss.backward()
+            self.cvae_optimizer.step()
         infos.update({
             "train/cvae_loss": cvae_info["loss"],
             "train/cvae_recon": cvae_info["reconstruction_loss"],
             "train/cvae_kl": cvae_info["kl_loss"],
         })
 
-        # update critic (target samples n next actions then perturbs)
-        critic_loss, critic_info = self.critic_loss(batch)
-        self.critic_optimizer.zero_grad()
-        critic_loss.backward()
-        self.critic_optimizer.step()
+        with self.time_stats.span("critic"):
+            critic_loss, critic_info = self.critic_loss(batch)
+            self.critic_optimizer.zero_grad()
+            critic_loss.backward()
+            self.critic_optimizer.step()
         infos.update(critic_info)
 
-        # update perturb net
-        perturb_loss, perturb_info = self.perturb_loss(batch)
-        self.purturb_optimizer.zero_grad()
-        perturb_loss.backward()
-        self.purturb_optimizer.step()
+        with self.time_stats.span("perturb"):
+            perturb_loss, perturb_info = self.perturb_loss(batch)
+            self.purturb_optimizer.zero_grad()
+            perturb_loss.backward()
+            self.purturb_optimizer.step()
         infos.update(perturb_info)
 
-        self._soft_update(self.perturb_net, self.purturb_target)
-        self._soft_update(self.critic, self.critic_target)
+        with self.time_stats.span("target"):
+            self._soft_update(self.perturb_net, self.purturb_target)
+            self._soft_update(self.critic, self.critic_target)
 
         return as_log_dict(infos)
 

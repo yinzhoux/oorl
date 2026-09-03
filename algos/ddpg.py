@@ -5,7 +5,7 @@ import numpy as np
 from dataclasses import dataclass
 
 from networks import DeterministicActor, Critic
-from train_utils import as_log_dict, scalar
+from train_utils import TimeStats, as_log_dict, scalar
 
 @dataclass
 class AlgoConfig:
@@ -19,7 +19,7 @@ class AlgoConfig:
     activation = nn.GELU
 
     actor_hidden_dims = [256, 256]
-    actor_post_process = None # None or `torch.tanh`
+    actor_post_process = None  # None | torch.tanh | network_utils.clamp
 
     action_clamp: bool = False
     action_low: float = 0.0
@@ -61,6 +61,8 @@ class Agent:
         self.critic_optimizer = torch.optim.Adam(params=[
             {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
         ])
+
+        self.time_stats = TimeStats()
 
 
     def _action(self, observation, epsilon: float = 0, a_low: float = 0.0, a_high: float = 0.0):
@@ -114,25 +116,28 @@ class Agent:
 
     def update(self, batch):
         infos = {}
-        
-        critic_loss, critic_info = self.critic_loss(batch)
-        self.critic_optimizer.zero_grad()
-        critic_loss.backward()
-        self.critic_optimizer.step()
+
+        with self.time_stats.span("critic"):
+            critic_loss, critic_info = self.critic_loss(batch)
+            self.critic_optimizer.zero_grad()
+            critic_loss.backward()
+            self.critic_optimizer.step()
         infos.update(critic_info)
-        
-        for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
-            param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
 
-        actor_loss, actor_info = self.actor_loss(batch)
-        self.actor_optimizer.zero_grad()
-        actor_loss.backward()
-        self.actor_optimizer.step()
-
-        for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-            param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
-
+        with self.time_stats.span("actor"):
+            actor_loss, actor_info = self.actor_loss(batch)
+            self.actor_optimizer.zero_grad()
+            actor_loss.backward()
+            self.actor_optimizer.step()
         infos.update(actor_info)
+
+        with self.time_stats.span("target"):
+            for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
+
+            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+
         return as_log_dict(infos)
 
 

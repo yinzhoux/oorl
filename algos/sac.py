@@ -14,7 +14,7 @@ import numpy as np
 from dataclasses import dataclass
 
 from networks import StochasticActor, TwinCritic
-from train_utils import as_log_dict, scalar
+from train_utils import TimeStats, as_log_dict, scalar
 
 @dataclass
 class AlgoConfig:
@@ -34,7 +34,7 @@ class AlgoConfig:
     actor_delayed: int = 1
 
     actor_hidden_dims = [256, 256]
-    actor_post_process = torch.tanh # None or `torch.tanh`
+    actor_post_process = torch.tanh  # None | torch.tanh | network_utils.clamp
 
     critic_hidden_dims = [256, 256]
     # clipped double Q trick.
@@ -98,6 +98,7 @@ class Agent:
         ])
 
         self._critic_update = 0
+        self.time_stats = TimeStats()
 
 
     def _action(self, observation, a_low: float = 0.0, a_high: float = 0.0):
@@ -173,17 +174,23 @@ class Agent:
         infos = {}
         self._critic_update += 1
 
-        critic_loss, critic_info = self.critic_loss(batch)
-        self.critic_optimizer.zero_grad()
-        critic_loss.backward()
-        self.critic_optimizer.step()
+        with self.time_stats.span("critic"):
+            critic_loss, critic_info = self.critic_loss(batch)
+            self.critic_optimizer.zero_grad()
+            critic_loss.backward()
+            self.critic_optimizer.step()
         infos.update(critic_info)
 
+        with self.time_stats.span("target"):
+            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
+                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+
         if self._critic_update % self.cfg.actor_delayed == 0:
-            actor_loss, actor_info, log_probs = self.actor_loss(batch)
-            self.actor_optimizer.zero_grad()
-            actor_loss.backward()
-            self.actor_optimizer.step()
+            with self.time_stats.span("actor"):
+                actor_loss, actor_info, log_probs = self.actor_loss(batch)
+                self.actor_optimizer.zero_grad()
+                actor_loss.backward()
+                self.actor_optimizer.step()
             infos.update(actor_info)
 
             if self.cfg.auto_alpha:
@@ -192,9 +199,6 @@ class Agent:
                 log_alpha_loss.backward()
                 self.log_alpha_optimizer.step()
                 infos.update(log_alpha_info)
-
-            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
         return as_log_dict(infos)
 

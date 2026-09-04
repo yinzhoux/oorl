@@ -5,15 +5,16 @@ import tqdm
 
 from algos import choose_algo
 from buffer import Buffer, sample_mixed
+import buffer
 from offline_data import make_offline_env
-from train_utils import TimeStats, eval, init_wandb, make_agent
+from train_utils import TimeStats, as_log_dict, eval, init_wandb, make_agent
 
 
 @dataclass
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'awac'
+    algo_name: str = 'sac'
     # suite: str = 'ogbench'  # ogbench | minari
     # task_name: str = 'scene-play-singletask-v0'
     suite: str = 'minari'
@@ -34,10 +35,13 @@ class TrainConfig:
     eval_freq: int = 10000  # policy update times
     eval_episodes: int = 10
 
-    buffer_device: str = 'cpu'
+    buffer_device: str = 'cuda'
     train_device: str = 'cuda'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
+
+    wandb_mode: str = 'online'
+    wandb_group: str = 'offline2online'
 
 
 def main():
@@ -50,7 +54,7 @@ def main():
         train_cfg.task_name,
         train_cfg.dataset_dir,
     )
-    offline_buf = off.make_buffer(train_device=train_cfg.train_device)
+    offline_buf = off.make_buffer(train_device=train_cfg.train_device, buffer_device=train_cfg.buffer_device)
     online_buf = Buffer(
         offline_buf.observation_example,
         offline_buf.action_example,
@@ -74,7 +78,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
-        group="offline2online"
+        group=train_cfg.wandb_group
     )
 
     loop_stats = TimeStats(sync_cuda=train_cfg.time_sync_cuda)
@@ -117,13 +121,13 @@ def main():
 
         if len(infos) != 0:
             infos["phase"] = 0
-            run.log(data=infos, step=update_cnt)
+            run.log(data=as_log_dict(infos), step=update_cnt)
 
     if train_cfg.offline_updates == 0 or train_cfg.offline_updates % train_cfg.eval_freq != 0:
         infos = run_eval()
         flush_times(infos)
         infos["phase"] = 0
-        run.log(data=infos, step=max(update_cnt, 0))
+        run.log(data=as_log_dict(infos), step=max(update_cnt, 0))
 
     # ----- online finetune -----
     observation, info = off.env.reset()
@@ -180,7 +184,7 @@ def main():
 
         if len(infos) != 0:
             infos["phase"] = 1
-            run.log(data=infos, step=update_cnt)
+            run.log(data=as_log_dict(infos), step=update_cnt)
 
     run.finish()
 

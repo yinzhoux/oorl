@@ -51,6 +51,10 @@ class AlgoConfig:
     sample_nums: int = 10
     eval_sample_nums: int = 100
 
+    fused_adam: bool = True
+    zero_grad_set_to_none: bool = True
+    compile_nets: bool = True
+
 
 class Agent:
     def __init__(
@@ -97,14 +101,20 @@ class Agent:
 
         self.purturb_optimizer = torch.optim.Adam(params=[
             {"params": self.perturb_net.parameters(), "lr": self.cfg.purturb_lr},
-        ])
+        ], fused=cfg.fused_adam)
         self.critic_optimizer = torch.optim.Adam(params=[
             {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
-        ])
-
+        ], fused=cfg.fused_adam)
         self.cvae_optimizer = torch.optim.Adam(params=[
             {"params": self.cvae.parameters(), "lr": self.cfg.cvae_lr}
-        ])
+        ], fused=cfg.fused_adam)
+
+        if cfg.compile_nets:
+            self.cvae = torch.compile(self.cvae)
+            self.perturb_net = torch.compile(self.perturb_net)
+            self.critic = torch.compile(self.critic)
+            self.purturb_target = torch.compile(self.purturb_target)
+            self.critic_target = torch.compile(self.critic_target)
 
         self._critic_update = 0
         self.time_stats = TimeStats()
@@ -195,7 +205,7 @@ class Agent:
 
         with self.time_stats.span("cvae"):
             cvae_loss, cvae_info = self.cvae.loss(batch["observations"], batch["actions"])
-            self.cvae_optimizer.zero_grad()
+            self.cvae_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             cvae_loss.backward()
             self.cvae_optimizer.step()
         infos.update({
@@ -206,14 +216,14 @@ class Agent:
 
         with self.time_stats.span("critic"):
             critic_loss, critic_info = self.critic_loss(batch)
-            self.critic_optimizer.zero_grad()
+            self.critic_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             critic_loss.backward()
             self.critic_optimizer.step()
         infos.update(critic_info)
 
         with self.time_stats.span("perturb"):
             perturb_loss, perturb_info = self.perturb_loss(batch)
-            self.purturb_optimizer.zero_grad()
+            self.purturb_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             perturb_loss.backward()
             self.purturb_optimizer.step()
         infos.update(perturb_info)

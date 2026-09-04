@@ -40,7 +40,11 @@ class AlgoConfig:
 
     critic_hidden_dims = [256, 256]
     # clipped double Q trick.
-    critic_mode: str = "min" # or mean 
+    critic_mode: str = "min" # or mean
+
+    fused_adam: bool = True
+    zero_grad_set_to_none: bool = True
+    compile_nets: bool = True 
 
 
 class Agent:
@@ -80,7 +84,8 @@ class Agent:
             self.log_alpha_optimizer = torch.optim.Adam(
                 params=[
                     {"params": [self.log_alpha], "lr": self.cfg.log_alpha_lr}
-                ]
+                ],
+                fused=cfg.fused_adam,
             )
         else:
             self.log_alpha = torch.tensor(
@@ -94,10 +99,15 @@ class Agent:
 
         self.actor_optimizer = torch.optim.Adam(params=[
             {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
-        ])
+        ], fused=cfg.fused_adam)
         self.critic_optimizer = torch.optim.Adam(params=[
             {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
-        ])
+        ], fused=cfg.fused_adam)
+
+        if cfg.compile_nets:
+            self.actor = torch.compile(self.actor)
+            self.critic = torch.compile(self.critic)
+            self.critic_target = torch.compile(self.critic_target)
 
         self._critic_update = 0
         self.time_stats = TimeStats()
@@ -178,7 +188,7 @@ class Agent:
 
         with self.time_stats.span("critic"):
             critic_loss, critic_info = self.critic_loss(batch)
-            self.critic_optimizer.zero_grad()
+            self.critic_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             critic_loss.backward()
             self.critic_optimizer.step()
         infos.update(critic_info)
@@ -190,14 +200,14 @@ class Agent:
         if self._critic_update % self.cfg.actor_delayed == 0:
             with self.time_stats.span("actor"):
                 actor_loss, actor_info, log_probs = self.actor_loss(batch)
-                self.actor_optimizer.zero_grad()
+                self.actor_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
                 actor_loss.backward()
                 self.actor_optimizer.step()
             infos.update(actor_info)
 
             if self.cfg.auto_alpha:
                 log_alpha_loss, log_alpha_info = self.log_alpha_loss(log_probs)
-                self.log_alpha_optimizer.zero_grad()
+                self.log_alpha_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
                 log_alpha_loss.backward()
                 self.log_alpha_optimizer.step()
                 infos.update(log_alpha_info)

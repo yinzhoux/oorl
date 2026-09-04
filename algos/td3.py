@@ -49,6 +49,10 @@ class AlgoConfig:
     # clipped double Q trick. (ref: https://spinningup.openai.com/en/latest/algorithms/td3.html#:~:text=Next%3A%20clipped%20double%2DQ%20learning.)
     critic_mode: str = "min" # or mean (standard TD3 uses `min`).
 
+    fused_adam: bool = True
+    zero_grad_set_to_none: bool = True
+    compile_nets: bool = True
+
 
 class Agent:
     def __init__(
@@ -80,10 +84,16 @@ class Agent:
 
         self.actor_optimizer = torch.optim.Adam(params=[
             {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
-        ])
+        ], fused=cfg.fused_adam)
         self.critic_optimizer = torch.optim.Adam(params=[
             {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
-        ])
+        ], fused=cfg.fused_adam)
+
+        if cfg.compile_nets:
+            self.actor = torch.compile(self.actor)
+            self.critic = torch.compile(self.critic)
+            self.actor_target = torch.compile(self.actor_target)
+            self.critic_target = torch.compile(self.critic_target)
 
         self._critic_update = 0
         self.time_stats = TimeStats()
@@ -154,7 +164,7 @@ class Agent:
 
         with self.time_stats.span("critic"):
             critic_loss, critic_info = self.critic_loss(batch)
-            self.critic_optimizer.zero_grad()
+            self.critic_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             critic_loss.backward()
             self.critic_optimizer.step()
         infos.update(critic_info)
@@ -162,7 +172,7 @@ class Agent:
         if self._critic_update % self.cfg.actor_delayed == 0:
             with self.time_stats.span("actor"):
                 actor_loss, actor_info = self.actor_loss(batch)
-                self.actor_optimizer.zero_grad()
+                self.actor_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
                 actor_loss.backward()
                 self.actor_optimizer.step()
             infos.update(actor_info)

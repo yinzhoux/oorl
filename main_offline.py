@@ -5,7 +5,7 @@ import tqdm
 
 from algos import choose_algo
 from offline_data import make_offline_env
-from train_utils import TimeStats, eval, init_wandb, make_agent
+from train_utils import TimeStats, as_log_dict, eval, init_wandb, make_agent
 
 
 @dataclass
@@ -29,8 +29,12 @@ class TrainConfig:
     eval_episodes: int = 10
 
     train_device: str = 'cuda'
+    buffer_device: str = 'cuda'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
+
+    wandb_mode: str = 'online'
+    wandb_group: str = 'offline'
 
 
 def main():
@@ -43,7 +47,7 @@ def main():
         train_cfg.task_name,
         train_cfg.dataset_dir,
     )
-    replay = off.make_buffer(train_device=train_cfg.train_device)
+    replay = off.make_buffer(train_device=train_cfg.train_device, buffer_device=train_cfg.buffer_device)
     train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
 
     agent = make_agent(
@@ -60,7 +64,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
-        group="offline"
+        group=train_cfg.wandb_group
     )
 
     loop_stats = TimeStats(sync_cuda=train_cfg.time_sync_cuda)
@@ -94,7 +98,7 @@ def main():
             infos.update(loop_stats.flush())
 
         if len(infos) != 0:
-            run.log(data=infos, step=update_cnt)
+            run.log(data=as_log_dict(infos), step=update_cnt)
 
     run.finish()
 

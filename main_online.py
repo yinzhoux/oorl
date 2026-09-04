@@ -6,7 +6,7 @@ import gymnasium as gym
 from buffer import Buffer
 from algos import choose_algo
 
-from train_utils import eval, init_wandb
+from train_utils import as_log_dict, eval, init_wandb
 
 @dataclass
 class TrainConfig:
@@ -29,6 +29,10 @@ class TrainConfig:
 
     buffer_device: str = 'cpu'
     train_device: str = 'cuda'
+
+    wandb_mode: str = 'online'
+    wandb_group: str = 'online'
+
 
 def main():
     train_cfg = TrainConfig()
@@ -58,7 +62,7 @@ def main():
         name=train_cfg.run_name,
         train_cfg=train_cfg,
         algo_cfg=algo_cfg,
-        group="online"
+        group=train_cfg.wandb_group
     )
 
     # Online training
@@ -117,7 +121,7 @@ def main():
 
         # log
         if len(infos) != 0:
-            run.log(data=infos, step=i)
+            run.log(data=as_log_dict(infos), step=i)
 
     run.finish()
 

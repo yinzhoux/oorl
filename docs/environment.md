@@ -145,7 +145,7 @@ Stored as gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). 
 - **MuJoCo:** dense locomotion on Gymnasium `*-v5`. Eval is raw return. Qualities: `medium` / `expert` / `simple` .
 - **PointMaze / AntMaze:** sparse maze. AntMaze data is play/diverse, not eval-expert. Training uses `rewards - 1`; eval still uses the original env return.
 - **Adroit:** dense DAPG-style hand tasks. Narrow support on `human` / `cloned`.
-- **Kitchen:** stepwise `+1` per completed subtask.
+- **Kitchen:** Minari eval is episode return. Each step gives \(+n\) for \(n\) subtasks currently in goal (`remove_task_when_completed=False`); horizon 280, so complete can land in the hundreds. D4RL papers instead count 0–4 completions (normalized \(\times 25\)).
 
 ### Name list
 
@@ -243,6 +243,6 @@ Stored as gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). 
 
 **Task:** Franka. Eval: microwave + kettle + light switch + slide cabinet. `complete`: all 4 in order. `partial`: 4 appear in sequence among other tasks. `mixed`: never all 4 in sequence.
 
-**Reward:** Stepwise sparse. `+1` per newly completed subtask.
+**Reward (Minari / this repo):** Persistent. Each step: number of the 4 eval subtasks currently in goal (0–4). Episode always runs 280 steps. Return \(\approx \sum_t n_t\), typical “good” scores in the **hundreds**, max 1120. **Not** D4RL one-shot \(+1\) per newly completed subtask (paper 0–4 / 0–100).
 
 </details>

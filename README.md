@@ -5,3 +5,32 @@
 - Minari extra: `uv pip install -e ".[minari]"`
 - Environments: [docs/environment.md](docs/environment.md)
 - Benchmark table: [docs/benchmark.md](docs/benchmark.md)
+
+## Baseline
+
+### Offline
+
+1. `half-cheetah`[wandb panel](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/workspace/panel/8xqu8nns9?nw=nwuserzhoujx23)
+
+
+| Task                           | BCQ         | CQL(H)        | CQL(ρ)        | AWAC        | IQL         | TD3      | SAC     | RECAP           |
+| ------------------------------ | ----------- | ------------- | ------------- | ----------- | ----------- | -------- | ------- | --------------- |
+| `mujoco/halfcheetah/medium-v0` | 15208/10282 | 6395/2480(难调) | 2184/1952(难调) | 13647/10218 | 15501/13929 | 650/-403 | 942/318 | 15515.5/15196.5 |
+
+
+---
+
+1. `Kitchen`[wandb panel](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/workspace/panel/8xqu8nns9?nw=nwuserzhoujx23)
+
+
+| Task                       | BCQ     | CQL(H)  | CQL(ρ) | AWAC        | IQL         | TD3 | SAC | RECAP      |
+| -------------------------- | ------- | ------- | ------ | ----------- | ----------- | --- | --- | ---------- |
+| `D4RL/kitchen/complete-v2` | 127/0   | 315/0   | 231/0  | 226.7/135.1 | 309.9/181.2 | -   | -   |            |
+| `D4RL/kitchen/partial-v2`  |         |         |        |             |             |     |     |            |
+| `D4RL/kitchen/mixed-v2`    | 260.6/0 | 228.8/0 | -      | 710.3/0     | 984.3/677.5 | -   | -   | 1062.2/827 |
+
+
+
+
+### Offline to Online
+

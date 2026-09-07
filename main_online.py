@@ -1,12 +1,12 @@
 import datetime
-import tqdm
 from dataclasses import dataclass
-import gymnasium as gym
 
-from buffer import Buffer
-from algos import choose_algo
+import tqdm
 
-from train_utils import as_log_dict, eval, init_wandb
+from algos import choose_algo, make_agent
+from train_utils import as_log_dict, init_wandb
+from world import World, WorldCfg
+
 
 @dataclass
 class TrainConfig:
@@ -26,6 +26,7 @@ class TrainConfig:
 
     log_freq: int = 1000 # policy update times
     eval_freq: int = 10000 # policy update times
+    eval_episodes: int = 10
 
     buffer_device: str = 'cpu'
     train_device: str = 'cuda'
@@ -38,23 +39,24 @@ def main():
     train_cfg = TrainConfig()
     algo = choose_algo(train_cfg.algo_name)
     algo_cfg = algo.AlgoConfig()
-    env = gym.make(id=train_cfg.task_name, max_episode_steps=train_cfg.max_episode_length)
-    eval_env = gym.make(id=train_cfg.task_name, max_episode_steps=train_cfg.max_episode_length)
 
+    world = World(WorldCfg(
+        suite='gym',
+        task_name=train_cfg.task_name,
+        max_episode_steps=train_cfg.max_episode_length,
+        buffer_size=train_cfg.buffer_size,
+        train_device=train_cfg.train_device,
+        buffer_device=train_cfg.buffer_device,
+    ))
     train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
 
-    buffer = Buffer(
-        env.observation_space.sample(), 
-        env.action_space.sample(), 
-        size=train_cfg.buffer_size,
-        buffer_device = train_cfg.buffer_device,
-        train_device = train_cfg.train_device
-    )
-    agent = algo.Agent(
-        env.observation_space.sample(), 
-        env.action_space.sample(), 
-        algo_cfg, 
-        device=train_cfg.train_device
+    agent = make_agent(
+        algo.Agent,
+        world.observation_example,
+        world.action_example,
+        algo_cfg,
+        device=train_cfg.train_device,
+        action_space=world.action_space,
     )
 
     run = init_wandb(
@@ -65,19 +67,15 @@ def main():
         group=train_cfg.wandb_group
     )
 
-    # Online training
-    # warmup
-    observation, info = env.reset()
+    observation, info = world.reset()
     for _ in tqdm.tqdm(range(train_cfg.warmup_steps), desc="buffer warmup"):
-        action = env.action_space.sample()
-        next_observation, reward, terminated, truncated, info = env.step(action)
+        action = world.action_space.sample()
+        next_observation, reward, terminated, truncated, info = world.step(action)
         done = terminated or truncated
-        buffer.append(observation, action, next_observation, reward, terminated, truncated)
         if done:
-            observation, info = env.reset()
+            observation, info = world.reset()
         else:
             observation = next_observation
-
 
     pbar = tqdm.tqdm(range(train_cfg.total_frames), desc="online train")
     update_cnt = 0
@@ -85,11 +83,9 @@ def main():
     episode_return = 0
     for i in pbar:
         infos = {}
-        # online rollout
         action = agent.get_rollout_policy()(observation).cpu().numpy()
-        next_observation, reward, terminated, truncated, info = env.step(action)
+        next_observation, reward, terminated, truncated, info = world.step(action)
         done = terminated or truncated
-        buffer.append(observation, action, next_observation, reward, terminated, truncated)
         if done:
             infos.update({
                 "rollout/episode_len": episode_len + 1,
@@ -97,29 +93,24 @@ def main():
             })
             episode_len = 0
             episode_return = 0
-            observation, info = env.reset()
+            observation, info = world.reset()
         else:
             episode_len += 1
             episode_return += reward
             observation = next_observation
 
-        # online update
-        if buffer.size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
+        if world.buffer.size > train_cfg.batch_size and i % train_cfg.rev_utd_ratio == 0:
             update_cnt += 1
-            info = agent.update(buffer.sample(train_cfg.batch_size))
+            info = agent.update(world.sample(train_cfg.batch_size))
             if update_cnt % train_cfg.log_freq == 0:
                 infos.update(info)
 
-        # eval
         if update_cnt > 0 and update_cnt % train_cfg.eval_freq == 0:
-            info = eval(
-                eval_env,
+            infos.update(world.eval(
                 agent.get_rollout_policy(explore=False),
-                metric="return",
-            )
-            infos.update(info)
+                episode_cnt=train_cfg.eval_episodes,
+            ))
 
-        # log
         if len(infos) != 0:
             run.log(data=as_log_dict(infos), step=i)
 

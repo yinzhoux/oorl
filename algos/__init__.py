@@ -1,3 +1,5 @@
+import inspect
+
 from . import ddpg
 from . import td3
 from . import sac
@@ -17,7 +19,9 @@ __all__ = [
     "awac",
     "iql",
     "recap",
-    "td3_bc"
+    "td3_bc",
+    "choose_algo",
+    "make_agent",
 ]
 
 def choose_algo(name: str):
@@ -41,3 +45,11 @@ def choose_algo(name: str):
         return td3_bc
     else:
         raise ValueError(f'Algorithm {name} is not supported now.')
+
+
+def make_agent(Agent, observation_example, action_example, cfg, *, device, action_space):
+    """Pass optional ctor kwargs (e.g. CQL's action_space) only if Agent accepts them."""
+    kwargs = {"device": device}
+    if "action_space" in inspect.signature(Agent.__init__).parameters:
+        kwargs["action_space"] = action_space
+    return Agent(observation_example, action_example, cfg, **kwargs)

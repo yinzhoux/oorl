@@ -3,16 +3,16 @@ from dataclasses import dataclass
 
 import tqdm
 
-from algos import choose_algo
-from offline_data import make_offline_env
-from train_utils import TimeStats, as_log_dict, eval, init_wandb, make_agent
+from algos import choose_algo, make_agent
+from train_utils import TimeStats, as_log_dict, init_wandb
+from world import World, WorldCfg
 
 
 @dataclass
 class TrainConfig:
     # wandb
     project: str = 'oorl'
-    algo_name: str = 'iql'
+    algo_name: str = 'td3_bc'
     # suite: str = 'ogbench'  # ogbench | minari
     # task_name: str = 'scene-play-singletask-v0'
     suite: str = 'minari'
@@ -28,10 +28,12 @@ class TrainConfig:
     eval_freq: int = 10000 # policy update times
     eval_episodes: int = 10
 
-    train_device: str = 'cuda'
-    buffer_device: str = 'cuda'
+    train_device: str = 'mps'
+    buffer_device: str = 'mps'
     # CUDA sync makes time/* accurate but slows training; leave off unless profiling.
     time_sync_cuda: bool = False
+
+    state_normalization: bool = True
 
     wandb_mode: str = 'online'
     wandb_group: str = 'offline'
@@ -42,21 +44,23 @@ def main():
     algo = choose_algo(train_cfg.algo_name)
     algo_cfg = algo.AlgoConfig()
 
-    off = make_offline_env(
-        train_cfg.suite,
-        train_cfg.task_name,
-        train_cfg.dataset_dir,
-    )
-    replay = off.make_buffer(train_device=train_cfg.train_device, buffer_device=train_cfg.buffer_device)
+    world = World(WorldCfg(
+        suite=train_cfg.suite,
+        task_name=train_cfg.task_name,
+        dataset_dir=train_cfg.dataset_dir,
+        train_device=train_cfg.train_device,
+        buffer_device=train_cfg.buffer_device,
+        state_normalization=train_cfg.state_normalization,
+    ))
     train_cfg.run_name = f'{train_cfg.algo_name}_{train_cfg.task_name}_{datetime.datetime.now()}'
 
     agent = make_agent(
         algo.Agent,
-        replay.observation_example,
-        replay.action_example,
+        world.observation_example,
+        world.action_example,
         algo_cfg,
         device=train_cfg.train_device,
-        action_space=off.env.action_space,
+        action_space=world.action_space,
     )
 
     run = init_wandb(
@@ -77,7 +81,7 @@ def main():
         update_cnt = i + 1
 
         with loop_stats.span("sample"):
-            batch = replay.sample(train_cfg.batch_size)
+            batch = world.sample_offline(train_cfg.batch_size)
         with loop_stats.span("update"):
             info = agent.update(batch)
         if update_cnt % train_cfg.log_freq == 0:
@@ -88,11 +92,9 @@ def main():
 
         if update_cnt % train_cfg.eval_freq == 0:
             with loop_stats.span("eval"):
-                info = eval(
-                    off.eval_env,
+                info = world.eval(
                     agent.get_rollout_policy(explore=False),
                     episode_cnt=train_cfg.eval_episodes,
-                    metric=off.eval_metric,
                 )
             infos.update(info)
             infos.update(loop_stats.flush())

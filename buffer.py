@@ -12,7 +12,7 @@ TRANSITION_KEYS = (
 
 
 class Buffer:
-    """Circular replay with a single transition schema (same keys as canonicalize())."""
+    """Circular replay. Keys: observations, actions, next_observations, rewards, terminated, truncated."""
 
     def __init__(
         self,

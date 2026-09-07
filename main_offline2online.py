@@ -3,11 +3,10 @@ from dataclasses import dataclass
 
 import tqdm
 
-from algos import choose_algo
+from algos import choose_algo, make_agent
 from buffer import Buffer, sample_mixed
-import buffer
-from offline_data import make_offline_env
-from train_utils import TimeStats, as_log_dict, eval, init_wandb, make_agent
+from train_utils import TimeStats, as_log_dict, init_wandb
+from world import World, WorldCfg
 
 
 @dataclass
@@ -49,15 +48,16 @@ def main():
     algo = choose_algo(train_cfg.algo_name)
     algo_cfg = algo.AlgoConfig()
 
-    off = make_offline_env(
-        train_cfg.suite,
-        train_cfg.task_name,
-        train_cfg.dataset_dir,
-    )
-    offline_buf = off.make_buffer(train_device=train_cfg.train_device, buffer_device=train_cfg.buffer_device)
+    world = World(WorldCfg(
+        suite=train_cfg.suite,
+        task_name=train_cfg.task_name,
+        dataset_dir=train_cfg.dataset_dir,
+        train_device=train_cfg.train_device,
+        buffer_device=train_cfg.buffer_device,
+    ))
     online_buf = Buffer(
-        offline_buf.observation_example,
-        offline_buf.action_example,
+        world.buffer.observation_example,
+        world.buffer.action_example,
         size=train_cfg.buffer_size,
         buffer_device=train_cfg.buffer_device,
         train_device=train_cfg.train_device,
@@ -66,11 +66,11 @@ def main():
 
     agent = make_agent(
         algo.Agent,
-        offline_buf.observation_example,
-        offline_buf.action_example,
+        world.observation_example,
+        world.action_example,
         algo_cfg,
         device=train_cfg.train_device,
-        action_space=off.env.action_space,
+        action_space=world.action_space,
     )
 
     run = init_wandb(
@@ -92,11 +92,9 @@ def main():
 
     def run_eval():
         with loop_stats.span("eval"):
-            return eval(
-                off.eval_env,
+            return world.eval(
                 agent.get_rollout_policy(explore=False),
                 episode_cnt=train_cfg.eval_episodes,
-                metric=off.eval_metric,
             )
 
     update_cnt = 0
@@ -108,7 +106,7 @@ def main():
         update_cnt = i + 1
 
         with loop_stats.span("sample"):
-            batch = offline_buf.sample(train_cfg.batch_size)
+            batch = world.sample_offline(train_cfg.batch_size)
         with loop_stats.span("update"):
             info = agent.update(batch)
         if update_cnt % train_cfg.log_freq == 0:
@@ -130,7 +128,7 @@ def main():
         run.log(data=as_log_dict(infos), step=max(update_cnt, 0))
 
     # ----- online finetune -----
-    observation, info = off.env.reset()
+    observation, info = world.training_env.reset()
     episode_len = 0
     episode_return = 0.0
     pbar = tqdm.tqdm(range(train_cfg.online_frames), desc="online finetune")
@@ -139,13 +137,13 @@ def main():
 
         with loop_stats.span("rollout"):
             action = agent.get_rollout_policy()(observation).detach().cpu().numpy()
-            next_observation, reward, terminated, truncated, info = off.env.step(action)
+            next_observation, reward, terminated, truncated, info = world.training_env.step(action)
             done = terminated or truncated
             online_buf.append(
                 observation,
                 action,
                 next_observation,
-                off.train_reward(reward),
+                world.train_reward(reward),
                 terminated,
                 truncated,
             )
@@ -156,7 +154,7 @@ def main():
                 })
                 episode_len = 0
                 episode_return = 0.0
-                observation, info = off.env.reset()
+                observation, info = world.training_env.reset()
             else:
                 episode_len += 1
                 episode_return += reward
@@ -165,11 +163,13 @@ def main():
         if i % train_cfg.rev_utd_ratio == 0:
             with loop_stats.span("sample"):
                 batch = sample_mixed(
-                    offline_buf,
+                    world.buffer,
                     online_buf,
                     train_cfg.batch_size,
                     train_cfg.offline_ratio,
                 )
+                if batch is not None:
+                    batch = world.data_out(batch)
             if batch is not None:
                 update_cnt += 1
                 with loop_stats.span("update"):

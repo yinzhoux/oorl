@@ -6,6 +6,7 @@ from . import cql
 from . import awac
 from . import iql
 from . import recap
+from . import td3_bc
 
 __all__ = [
     "ddpg",
@@ -16,6 +17,7 @@ __all__ = [
     "awac",
     "iql",
     "recap",
+    "td3_bc"
 ]
 
 def choose_algo(name: str):
@@ -35,5 +37,7 @@ def choose_algo(name: str):
         return iql
     elif name == 'recap':
         return recap
+    elif name == 'td3_bc':
+        return td3_bc
     else:
         raise ValueError(f'Algorithm {name} is not supported now.')

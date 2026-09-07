@@ -1,7 +1,7 @@
 import time
 import types
 from contextlib import contextmanager
-from dataclasses import asdict, fields, is_dataclass
+from dataclasses import fields, is_dataclass
 
 import torch
 import wandb
@@ -51,6 +51,10 @@ def as_log_dict(info: dict) -> dict:
 def _wandb_value(v):
     if v is None or isinstance(v, (bool, int, float, str)):
         return v
+    if is_dataclass(v):
+        return as_wandb_config(v)
+    if isinstance(v, dict):
+        return {k: _wandb_value(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
         return [_wandb_value(x) for x in v]
     name = getattr(v, "__name__", None)
@@ -60,28 +64,30 @@ def _wandb_value(v):
 
 
 def as_wandb_config(cfg) -> dict:
-    """Serialize a (possibly partial) dataclass, including class-level attrs like activation."""
-    out = asdict(cfg) if is_dataclass(cfg) else {}
-    field_names = {f.name for f in fields(cfg)} if is_dataclass(cfg) else set()
+    """Serialize a (possibly nested) dataclass, including class-level attrs like activation."""
+    if not is_dataclass(cfg):
+        return {}
+    out = {}
+    field_names = {f.name for f in fields(cfg)}
+    for f in fields(cfg):
+        out[f.name] = _wandb_value(getattr(cfg, f.name))
     for k, v in vars(type(cfg)).items():
         if k.startswith("_") or k in field_names:
             continue
         if isinstance(v, (classmethod, staticmethod, property, types.FunctionType)):
             continue
-        out[k] = v
-    return {k: _wandb_value(v) for k, v in out.items()}
+        out[k] = _wandb_value(v)
+    return out
 
 
-def init_wandb(*, project: str, name: str, train_cfg, algo_cfg, group: str = "offline"):
+def init_wandb(*, name: str, config):
     run = wandb.init(
-        project=project,
+        project=config.wandb.project,
         name=name,
-        config={
-            "train": as_wandb_config(train_cfg),
-            "algo": as_wandb_config(algo_cfg),
-        },
+        config=as_wandb_config(config),
         save_code=True,
-        group=group
+        group=config.wandb.group,
+        mode=config.wandb.mode,
     )
     run.log_code(
         ".",

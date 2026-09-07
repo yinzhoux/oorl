@@ -1,0 +1,35 @@
+world:
+  suite: minari
+  task_name: D4RL/kitchen/mixed-v2
+  dataset_dir: ./.ogbench
+  max_episode_steps: 1000
+  buffer_size: 1000000
+  train_device: mps
+  buffer_device: mps
+  state_normalization: true
+  obs_norm_eps: 1.0e-06
+train:
+  total_updates: 1000000
+  batch_size: 256
+  log_freq: 50
+  eval_freq: 10000
+  eval_episodes: 10
+  time_sync_cuda: false
+wandb:
+  project: oorl
+  group: offline
+  mode: online
+algo_name: awac
+algo:
+  name: awac
+  gamma: 0.99
+  tau: 0.005
+  awac_lambda: 1.0
+  v_estimate_sample_num: 2
+  actor_lr: 0.0003
+  critic_lr: 0.0003
+  actor_delayed: 1
+  critic_mode: min
+  fused_adam: true
+  zero_grad_set_to_none: true
+  compile_nets: true

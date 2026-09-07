@@ -2,11 +2,18 @@
 
 - Online: `python main_online.py`
 - Offline: `python main_offline.py` (`suite`: `ogbench` or `minari`)
+- Config: `python main_offline.py --algo iql --task mujoco/halfcheetah/medium-v0` (loads `configs/offline/<algo>/<task>.yaml`; `/` in task → `_`)
+- CLI overlay: `python main_offline.py --algo cql --task D4RL/kitchen/complete-v2 --train.total-updates 1000 --world.train-device cuda`
+- Dump yaml: `python main_offline.py --algo iql --dump-config configs/offline/iql/mujoco_halfcheetah_medium-v0.yaml`
 - Minari extra: `uv pip install -e ".[minari]"`
 - Environments: [docs/environment.md](docs/environment.md)
 - Benchmark table: [docs/benchmark.md](docs/benchmark.md)
 
+
+
 ## Baseline
+
+
 
 ### Offline
 

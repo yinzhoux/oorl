@@ -1,0 +1,37 @@
+world:
+  suite: gym
+  task_name: Ant-v5
+  dataset_dir: ./.ogbench
+  max_episode_steps: 1000
+  buffer_size: 1000000
+  train_device: cuda
+  buffer_device: cpu
+  state_normalization: false
+  obs_norm_eps: 1.0e-06
+train:
+  total_frames: 10000000
+  rev_utd_ratio: 1
+  warmup_steps: 10000
+  batch_size: 256
+  log_freq: 1000
+  eval_freq: 10000
+  eval_episodes: 10
+wandb:
+  project: oorl
+  group: online
+  mode: online
+algo_name: ddpg
+algo:
+  name: ddpg
+  gamma: 0.99
+  tau: 0.005
+  actor_lr: 0.0003
+  critic_lr: 0.0003
+  epsilon: 0.1
+  actor_post_process: null
+  action_clamp: false
+  action_low: 0.0
+  action_high: 0.0
+  fused_adam: true
+  zero_grad_set_to_none: true
+  compile_nets: true

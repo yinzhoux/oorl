@@ -41,3 +41,11 @@
 
 ### Offline to Online
 
+```bash
+python main_offline2online.py --algo iql --task mujoco/halfcheetah/medium-v0
+python main_offline2online.py --algo awac --task D4RL/kitchen/mixed-v2
+python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0
+```
+
+YAML under `configs/o2o/{iql,awac}/` and `configs/ooo/iql-ooo/`. OOO defaults to `data_schedule: natural`.
+

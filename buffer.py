@@ -124,6 +124,80 @@ class Buffer:
         }
 
 
+def resolve_offline_ratio(
+    mode: str,
+    *,
+    offline_size: int,
+    online_size: int,
+    offline_ratio: float = 0.5,
+    t: int = 0,
+    T: int = 1,
+    ratio_start: float = 1.0,
+    ratio_end: float = 0.5,
+) -> float:
+    """Compute offline fraction for one mixed batch.
+
+    Modes:
+      fixed:        use `offline_ratio`
+      natural:      |D_off| / (|D_off| + |D_on|)  (1.0 if online empty)
+      online_only:  0.0
+      linear_decay: lerp(ratio_start, ratio_end) by online progress t/T
+    """
+    mode = (mode or "fixed").lower()
+    if mode == "fixed":
+        ratio = float(offline_ratio)
+    elif mode == "natural":
+        total = int(offline_size) + int(online_size)
+        ratio = 1.0 if total == 0 or online_size <= 0 else offline_size / total
+    elif mode == "online_only":
+        ratio = 0.0
+    elif mode == "linear_decay":
+        if T <= 1:
+            frac = 1.0
+        else:
+            frac = min(max(float(t) / float(T - 1), 0.0), 1.0)
+        ratio = float(ratio_start) + (float(ratio_end) - float(ratio_start)) * frac
+    else:
+        raise ValueError(
+            f"Unknown data_schedule {mode!r}. "
+            "Use 'fixed', 'natural', 'online_only', or 'linear_decay'."
+        )
+    return min(max(ratio, 0.0), 1.0)
+
+
+def schedule_offline_ratio(
+    train_cfg,
+    offline: Buffer,
+    online: Buffer,
+    *,
+    t: int,
+    T: int | None = None,
+    for_retrain: bool = False,
+) -> float:
+    """Resolve ratio from O2OTrainCfg fields.
+
+    During online, pass frame index `t` and total frames `T` (defaults to online_frames).
+    For final retrain, `for_retrain=True` freezes linear_decay at `offline_ratio_end`.
+    """
+    mode = getattr(train_cfg, "data_schedule", "fixed")
+    if for_retrain and str(mode).lower() == "linear_decay":
+        mode = "fixed"
+        offline_ratio = float(train_cfg.offline_ratio_end)
+    else:
+        offline_ratio = float(train_cfg.offline_ratio)
+    total = int(T) if T is not None else int(train_cfg.online_frames)
+    return resolve_offline_ratio(
+        mode,
+        offline_size=offline.size,
+        online_size=online.size,
+        offline_ratio=offline_ratio,
+        t=t,
+        T=total,
+        ratio_start=float(getattr(train_cfg, "offline_ratio_start", 1.0)),
+        ratio_end=float(getattr(train_cfg, "offline_ratio_end", 0.5)),
+    )
+
+
 def sample_mixed(offline: Buffer, online: Buffer, batch_size: int, offline_ratio: float):
     """Draw `offline_ratio` of the batch from `offline`, the rest from `online`."""
     ratio = min(max(float(offline_ratio), 0.0), 1.0)

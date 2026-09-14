@@ -7,6 +7,7 @@ from . import bcq
 from . import cql
 from . import awac
 from . import iql
+from . import ooo_iql
 from . import recap
 from . import td3_bc
 
@@ -18,6 +19,7 @@ __all__ = [
     "cql",
     "awac",
     "iql",
+    "ooo_iql",
     "recap",
     "td3_bc",
     "choose_algo",
@@ -39,6 +41,8 @@ def choose_algo(name: str):
         return awac
     elif name == 'iql':
         return iql
+    elif name == 'iql-ooo':
+        return ooo_iql
     elif name == 'recap':
         return recap
     elif name == 'td3_bc':

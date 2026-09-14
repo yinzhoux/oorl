@@ -44,6 +44,22 @@ def scalar(x):
     return x.detach() if torch.is_tensor(x) else x
 
 
+def add_prefix(infos: dict, prefix: str):
+    """Prefix keys. Use trailing '/' (e.g. 'explore/') for nested wandb groups."""
+    return {f"{prefix}{k}": v for k, v in infos.items()}
+
+
+def remap_eval_prefix(infos: dict, new_root: str) -> dict:
+    """Rename `eval/...` keys to `{new_root}/...` (e.g. eval_explore, eval_retrain)."""
+    out = {}
+    for k, v in infos.items():
+        if k.startswith("eval/"):
+            out[f"{new_root}/{k[len('eval/'):]}"] = v
+        else:
+            out[k] = v
+    return out
+
+
 def as_log_dict(info: dict) -> dict:
     return {k: (v.item() if torch.is_tensor(v) else v) for k, v in info.items()}
 

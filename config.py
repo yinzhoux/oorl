@@ -18,6 +18,7 @@ from algos import (
     cql,
     ddpg,
     iql,
+    ooo_iql,
     recap,
     sac,
     td3,
@@ -27,6 +28,7 @@ from world import WorldCfg
 
 AlgoCfg = (
     Annotated[iql.AlgoConfig, subcommand("iql")]
+    | Annotated[ooo_iql.AlgoConfig, subcommand("iql-ooo")]
     | Annotated[cql.AlgoConfig, subcommand("cql")]
     | Annotated[awac.AlgoConfig, subcommand("awac")]
     | Annotated[bcq.AlgoConfig, subcommand("bcq")]
@@ -72,7 +74,11 @@ class O2OTrainCfg:
     online_frames: int = 1_000_000
     rev_utd_ratio: int = 1
     batch_size: int = 256
-    offline_ratio: float = 0.5
+    # Data mix: fixed | natural | online_only | linear_decay
+    data_schedule: str = "fixed"
+    offline_ratio: float = 0.5  # fixed
+    offline_ratio_start: float = 1.0  # linear_decay
+    offline_ratio_end: float = 0.5  # linear_decay; also used at final retrain
     log_freq: int = 50
     eval_freq: int = 10_000
     eval_episodes: int = 10
@@ -138,6 +144,16 @@ class O2OConfig:
     train: O2OTrainCfg = field(default_factory=O2OTrainCfg)
     wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="offline2online"))
     algo: AlgoCfg = field(default_factory=sac.AlgoConfig)
+
+
+@dataclass
+class OOOConfig:
+    """Offline-to-online-to-offline (decoupled explore/exploit). Same train knobs as O2O."""
+
+    world: WorldCfg = field(default_factory=_o2o_world)
+    train: O2OTrainCfg = field(default_factory=O2OTrainCfg)
+    wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="ooo"))
+    algo: AlgoCfg = field(default_factory=ooo_iql.AlgoConfig)
 
 
 def _is_yaml_value(v: Any) -> bool:
@@ -218,6 +234,7 @@ _MODE_DIR = {
     "OfflineConfig": "offline",
     "OnlineConfig": "online",
     "O2OConfig": "o2o",
+    "OOOConfig": "ooo",
 }
 
 

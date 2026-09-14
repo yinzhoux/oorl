@@ -3,7 +3,7 @@ import datetime
 import tqdm
 
 from algos import choose_algo, make_agent
-from buffer import Buffer, sample_mixed
+from buffer import Buffer, sample_mixed, schedule_offline_ratio
 from config import O2OConfig, parse
 from train_utils import TimeStats, as_log_dict, init_wandb
 from world import World
@@ -115,11 +115,18 @@ def main():
 
         if i % cfg.train.rev_utd_ratio == 0:
             with loop_stats.span("sample"):
+                offline_ratio = schedule_offline_ratio(
+                    cfg.train,
+                    world.buffer,
+                    online_buf,
+                    t=i,
+                    T=cfg.train.online_frames,
+                )
                 batch = sample_mixed(
                     world.buffer,
                     online_buf,
                     cfg.train.batch_size,
-                    cfg.train.offline_ratio,
+                    offline_ratio,
                 )
                 if batch is not None:
                     batch = world.data_out(batch)
@@ -129,6 +136,7 @@ def main():
                     info = agent.update(batch)
                 if update_cnt % cfg.train.log_freq == 0:
                     infos.update(info)
+                    infos["train/offline_ratio"] = offline_ratio
                     flush_times(infos)
 
                 if update_cnt % cfg.train.eval_freq == 0:

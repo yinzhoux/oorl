@@ -117,26 +117,33 @@ class Agent:
         out["rewards"] = batch["rewards"] + self.cfg.intrinsic_scale * ri
         return out
 
-    def update(self, batch, update_actor: bool = True):
+    def update(self, batch, update_actor: bool = True, collect_info: bool = True):
         infos = {}
 
         with self.time_stats.span("rnd"):
-            r_i, rnd_info = self.rnd.update(batch)
-        infos.update(add_prefix(rnd_info, "explore/"))
-        infos["explore/train/intrinsic_reward"] = scalar(r_i.mean())
-        infos["explore/train/augmented_reward"] = scalar(
-            (batch["rewards"].squeeze(-1) + self.cfg.intrinsic_scale * r_i).mean()
-        )
+            r_i, rnd_info = self.rnd.update(batch, collect_info=collect_info)
+        if collect_info:
+            infos.update(add_prefix(rnd_info, "explore/"))
+            infos["explore/train/intrinsic_reward"] = scalar(r_i.mean())
+            infos["explore/train/augmented_reward"] = scalar(
+                (batch["rewards"].squeeze(-1) + self.cfg.intrinsic_scale * r_i).mean()
+            )
 
         with self.time_stats.span("explore"):
             explore_batch = self._with_intrinsic(batch, r_i)
-            explore_info = self.explore.update(explore_batch, update_actor=update_actor)
-        infos.update(add_prefix(explore_info, "explore/"))
+            explore_info = self.explore.update(
+                explore_batch, update_actor=update_actor, collect_info=collect_info
+            )
+        if collect_info:
+            infos.update(add_prefix(explore_info, "explore/"))
 
         with self.time_stats.span("exploit"):
-            exploit_info = self.exploit.update(batch, update_actor=update_actor)
+            exploit_info = self.exploit.update(
+                batch, update_actor=update_actor, collect_info=collect_info
+            )
         self.exploit_updates += 1
-        infos.update(add_prefix(exploit_info, "exploit/"))
+        if collect_info:
+            infos.update(add_prefix(exploit_info, "exploit/"))
 
         return infos
 

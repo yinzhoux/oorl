@@ -23,11 +23,11 @@ def _orthogonal_init_(module: nn.Module):
 
 
 class RunningMeanStd:
-    """Welford running mean/var, same as OOO `dataset_utils.RunningMeanStd`."""
+    """Welford running mean/var (float32 on train device)."""
 
     def __init__(self, shape=(), epsilon: float = 1e-4, device: str = "cpu"):
-        self.mean = torch.zeros(shape, dtype=torch.float64, device=device)
-        self.var = torch.ones(shape, dtype=torch.float64, device=device)
+        self.mean = torch.zeros(shape, dtype=torch.float32, device=device)
+        self.var = torch.ones(shape, dtype=torch.float32, device=device)
         self.count = float(epsilon)
 
     def to(self, device):
@@ -36,10 +36,10 @@ class RunningMeanStd:
         return self
 
     def update(self, x: torch.Tensor):
-        x64 = x.detach().to(dtype=torch.float64)
-        batch_mean = x64.mean(dim=0)
-        batch_var = x64.var(dim=0, unbiased=False)
-        batch_count = x64.shape[0]
+        x32 = x.detach().to(dtype=torch.float32)
+        batch_mean = x32.mean(dim=0)
+        batch_var = x32.var(dim=0, unbiased=False)
+        batch_count = x32.shape[0]
         self.update_from_moments(batch_mean, batch_var, batch_count)
 
     def update_from_moments(self, batch_mean, batch_var, batch_count: int):
@@ -101,9 +101,8 @@ class RND(nn.Module):
         self.reward_rms = RunningMeanStd(shape=(), device=device)
 
     def _normalize_obs(self, observations: torch.Tensor) -> torch.Tensor:
-        mean = self.obs_rms.mean.to(dtype=observations.dtype, device=observations.device)
-        var = self.obs_rms.var.to(dtype=observations.dtype, device=observations.device)
-        x = (observations - mean) / torch.sqrt(var)
+        # RMS is float32 on self.device; avoid per-step dtype/device recasts.
+        x = (observations - self.obs_rms.mean) / torch.sqrt(self.obs_rms.var)
         return torch.clamp(x, -self.obs_clip, self.obs_clip)
 
     def _feature_sqerr(self, next_observations: torch.Tensor) -> torch.Tensor:
@@ -119,36 +118,42 @@ class RND(nn.Module):
         if next_observations.ndim != 2:
             raise ValueError(f"next_observations must be 2D, got {tuple(next_observations.shape)}")
         feature_diff = self._feature_sqerr(next_observations)
+        return self._bonus_from_feature_diff(feature_diff)
+
+    def _bonus_from_feature_diff(self, feature_diff: torch.Tensor) -> torch.Tensor:
         reward = feature_diff.max(dim=-1).values
-        scale = torch.sqrt(
-            self.reward_rms.var.to(dtype=reward.dtype, device=reward.device)
-        )
+        scale = torch.sqrt(self.reward_rms.var).clamp(min=1e-8)
         return reward / scale
 
-    def update(self, batch: dict) -> Tuple[torch.Tensor, dict]:
+    def update(self, batch: dict, collect_info: bool = True) -> Tuple[torch.Tensor, dict]:
         """Fit predictor on `next_observations`; return bonus and log dict.
 
+        Bonus reuses the training forward's feature error (no second pass).
         RMS is updated after the reward is computed, same order as OOO's Learner.update_rnd.
         """
         observations = batch["observations"]
         next_observations = batch["next_observations"]
 
-        per_n = self._feature_sqerr(next_observations).mean(dim=-1)
+        feature_diff = self._feature_sqerr(next_observations)
+        per_n = feature_diff.mean(dim=-1)
         mask = torch.rand(per_n.shape[0], device=per_n.device) < self.update_proportion
         denom = mask.sum().clamp(min=1)
         loss = (per_n * mask).sum() / denom
 
-        self.optimizer.zero_grad()
+        self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         self.optimizer.step()
 
         with torch.no_grad():
-            reward = self.intrinsic_reward(next_observations)
+            reward = self._bonus_from_feature_diff(feature_diff.detach())
         self.reward_rms.update(reward)
         self.obs_rms.update(observations)
 
-        return reward.detach(), {
-            "train/rnd_loss": scalar(loss),
-            "train/rnd_reward_mean": float(self.reward_rms.mean.item()),
-            "train/rnd_reward_var": float(self.reward_rms.var.item()),
-        }
+        info = {}
+        if collect_info:
+            info = {
+                "train/rnd_loss": scalar(loss),
+                "train/rnd_reward_mean": scalar(self.reward_rms.mean),
+                "train/rnd_reward_var": scalar(self.reward_rms.var),
+            }
+        return reward.detach(), info

@@ -74,9 +74,10 @@ def main():
 
         with loop_stats.span("sample"):
             batch = world.sample_offline(cfg.train.batch_size)
+        collect_info = update_cnt % cfg.train.log_freq == 0
         with loop_stats.span("update"):
-            info = agent.update(batch)
-        if update_cnt % cfg.train.log_freq == 0:
+            info = agent.update(batch, collect_info=collect_info)
+        if collect_info:
             infos.update(info)
             flush_times(infos)
 
@@ -148,9 +149,10 @@ def main():
                     batch = world.data_out(batch)
             if batch is not None:
                 update_cnt += 1
+                collect_info = update_cnt % cfg.train.log_freq == 0
                 with loop_stats.span("update"):
-                    info = agent.update(batch)
-                if update_cnt % cfg.train.log_freq == 0:
+                    info = agent.update(batch, collect_info=collect_info)
+                if collect_info:
                     infos.update(info)
                     infos["train/offline_ratio"] = offline_ratio
                     flush_times(infos)
@@ -198,10 +200,11 @@ def main():
                 batch = world.sample_offline(cfg.train.batch_size)
             else:
                 batch = world.data_out(batch)
+        collect_info = (j + 1) % cfg.train.log_freq == 0
         with loop_stats.span("retrain"):
-            info = retrain_agent.update(batch)
+            info = retrain_agent.update(batch, collect_info=collect_info)
         step = update_cnt + j + 1
-        if (j + 1) % cfg.train.log_freq == 0:
+        if collect_info:
             infos.update(info)
             infos["train/offline_ratio"] = retrain_offline_ratio
             flush_times(infos)

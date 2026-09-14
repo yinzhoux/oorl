@@ -132,7 +132,7 @@ class Agent:
         return adv
 
 
-    def value_loss(self, batch):
+    def value_loss(self, batch, collect_info: bool = True):
         observations = batch["observations"]
         actions = batch["actions"]
         with torch.no_grad():
@@ -141,6 +141,8 @@ class Agent:
         diff = q - value
         weight = torch.where(diff > 0, self.cfg.expectile_f, 1 - self.cfg.expectile_f)
         loss = (weight * diff.pow(2)).mean()
+        if not collect_info:
+            return loss, {}
         info = {
             "train/value_mean": scalar(value.mean()),
             "train/value_std": scalar(value.std()),
@@ -149,12 +151,14 @@ class Agent:
         return loss, info
 
 
-    def critic_loss(self, batch):
+    def critic_loss(self, batch, collect_info: bool = True):
         with torch.no_grad():
             target, next_values = self.compute_target(batch)
         pred_q1 = self.critic.critic1(batch["observations"], batch["actions"])
         pred_q2 = self.critic.critic2(batch["observations"], batch["actions"])
         loss = nn.functional.mse_loss(pred_q1, target) + nn.functional.mse_loss(pred_q2, target)
+        if not collect_info:
+            return loss, {}
         info = {
             "train/critic_loss": scalar(loss),
             "train/q1": scalar(pred_q1.mean()),
@@ -168,13 +172,15 @@ class Agent:
         return loss, info
 
 
-    def actor_loss(self, batch):
+    def actor_loss(self, batch, collect_info: bool = True):
         actions = batch["actions"]
         observations = batch["observations"]
         log_probs = self.actor.log_probs(observations, actions)
         adv = self.compute_advantage(batch)
         loss = -(log_probs * adv).mean()
 
+        if not collect_info:
+            return loss, {}, log_probs
         info = {
             "train/actor_loss": scalar(loss),
             "train/log_prob": scalar(log_probs.mean()),
@@ -183,19 +189,19 @@ class Agent:
         return loss, info, log_probs
 
 
-    def update(self, batch, update_actor: bool = True):
+    def update(self, batch, update_actor: bool = True, collect_info: bool = True):
         infos = {}
         self._critic_update += 1
 
         with self.time_stats.span("value"):
-            value_loss, value_info = self.value_loss(batch)
+            value_loss, value_info = self.value_loss(batch, collect_info=collect_info)
             self.value_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             value_loss.backward()
             self.value_optimizer.step()
         infos.update(value_info)
 
         with self.time_stats.span("critic"):
-            critic_loss, critic_info = self.critic_loss(batch)
+            critic_loss, critic_info = self.critic_loss(batch, collect_info=collect_info)
             self.critic_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             critic_loss.backward()
             self.critic_optimizer.step()
@@ -207,7 +213,7 @@ class Agent:
 
         if self._critic_update % self.cfg.actor_delayed == 0 and update_actor:
             with self.time_stats.span("actor"):
-                actor_loss, actor_info, _ = self.actor_loss(batch)
+                actor_loss, actor_info, _ = self.actor_loss(batch, collect_info=collect_info)
                 self.actor_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
                 actor_loss.backward()
                 self.actor_optimizer.step()

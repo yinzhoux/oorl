@@ -9,6 +9,7 @@ from typing import Callable, Optional
 import torch
 import torch.nn as nn
 import numpy as np
+from network_utils import clamp
 from dataclasses import dataclass
 
 from networks import BackboneSharedStochasticActor, TwinCritic
@@ -30,7 +31,7 @@ class AlgoConfig:
     actor_delayed: int = 1
 
     actor_hidden_dims = [256, 256]
-    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Optional[Callable] = clamp  # None | torch.tanh | network_utils.clamp
 
     critic_hidden_dims = [256, 256]
     # clipped double Q trick.

@@ -1,5 +1,6 @@
 import datetime
 
+import numpy as np
 import tqdm
 
 from algos import choose_algo, make_agent
@@ -81,7 +82,9 @@ def main():
         run.log(data=as_log_dict(infos), step=max(update_cnt, 0))
 
     # ----- online finetune -----
+    # Buffer keeps raw obs; policy/eval see world.data_out (obs norm).
     observation, info = world.training_env.reset()
+    observation = np.asarray(observation, dtype=np.float32)
     episode_len = 0
     episode_return = 0.0
     pbar = tqdm.tqdm(range(cfg.train.online_frames), desc="online finetune")
@@ -89,8 +92,14 @@ def main():
         infos = {}
 
         with loop_stats.span("rollout"):
-            action = agent.get_rollout_policy()(observation).detach().cpu().numpy()
+            action = (
+                agent.get_rollout_policy()(world.data_out(observation))
+                .detach()
+                .cpu()
+                .numpy()
+            )
             next_observation, reward, terminated, truncated, info = world.training_env.step(action)
+            next_observation = np.asarray(next_observation, dtype=np.float32)
             done = terminated or truncated
             online_buf.append(
                 observation,
@@ -108,6 +117,7 @@ def main():
                 episode_len = 0
                 episode_return = 0.0
                 observation, info = world.training_env.reset()
+                observation = np.asarray(observation, dtype=np.float32)
             else:
                 episode_len += 1
                 episode_return += reward

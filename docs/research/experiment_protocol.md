@@ -1,6 +1,8 @@
 # 实验协议（请你跑，结果发我）
 
-我这边没有可用的 GPU / Minari 训练环境。下面所有命令都**不要改** \(\mathcal{A}_{\mathrm{ext}}\)（IQL 超参、`data_schedule: natural`、batch、更新次数），只改探索奖励。
+有实验室两台 8 卡机时，按 [lab_compute.md](lab_compute.md) 把 SSH 公钥配上，我这边调度。没有算力时仍请你按下面命令跑。
+
+下面所有命令都**不要改** \(\mathcal{A}_{\mathrm{ext}}\)（IQL 超参、`data_schedule: natural`、batch、更新次数），只改探索奖励。
 
 主指标（越高越好）：
 

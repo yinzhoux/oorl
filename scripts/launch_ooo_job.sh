@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# One single-GPU OOO job. Bind the card with CUDA_VISIBLE_DEVICES.
+set -euo pipefail
+
+BONUS="ioe"
+SEED="0"
+TASK="mujoco/halfcheetah/medium-v0"
+OFFLINE_UPDATES="1000000"
+ONLINE_FRAMES="1000000"
+EVAL_FREQ="10000"
+WANDB_MODE="online"
+EXTRA=()
+
+usage() {
+  cat <<'EOF'
+Usage: CUDA_VISIBLE_DEVICES=<k> ./scripts/launch_ooo_job.sh [options]
+
+  --bonus rnd|ioe|ioe_rnd     default: ioe
+  --seed INT                  default: 0
+  --task NAME                 default: mujoco/halfcheetah/medium-v0
+  --offline-updates INT       default: 1000000
+  --online-frames INT         default: 1000000
+  --eval-freq INT             default: 10000
+  --wandb-mode MODE           default: online
+  -- extra args passed through to main_offline2online2offline.py
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --bonus) BONUS="$2"; shift 2 ;;
+    --seed) SEED="$2"; shift 2 ;;
+    --task) TASK="$2"; shift 2 ;;
+    --offline-updates) OFFLINE_UPDATES="$2"; shift 2 ;;
+    --online-frames) ONLINE_FRAMES="$2"; shift 2 ;;
+    --eval-freq) EVAL_FREQ="$2"; shift 2 ;;
+    --wandb-mode) WANDB_MODE="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; EXTRA+=("$@"); break ;;
+    *) EXTRA+=("$1"); shift ;;
+  esac
+done
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+STEM="${TASK//\//_}"
+TAG="${STEM}_${BONUS}_seed${SEED}"
+mkdir -p runs/logs runs/buffers
+BUF="runs/buffers/${TAG}.npz"
+LOG="runs/logs/${TAG}.log"
+
+CMD=(
+  python main_offline2online2offline.py
+  --algo iql-ooo
+  --task "$TASK"
+  --algo.explore-bonus "$BONUS"
+  --train.offline-updates "$OFFLINE_UPDATES"
+  --train.online-frames "$ONLINE_FRAMES"
+  --train.eval-freq "$EVAL_FREQ"
+  --train.save-online-buffer "$BUF"
+  --wandb.group ooo-ioe
+  --wandb.mode "$WANDB_MODE"
+)
+if [[ ${#EXTRA[@]} -gt 0 ]]; then
+  CMD+=("${EXTRA[@]}")
+fi
+
+echo "device=${CUDA_VISIBLE_DEVICES:-unset} tag=$TAG" | tee "$LOG"
+printf ' %q' "${CMD[@]}" | tee -a "$LOG"
+echo | tee -a "$LOG"
+exec "${CMD[@]}" >>"$LOG" 2>&1

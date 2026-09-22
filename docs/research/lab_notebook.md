@@ -55,3 +55,7 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 ### 下一步
 
 仍等协议 B 的数字。若你跑采集，请加上 `--train.save-online-buffer`。有 npz 之后我可以让你只跑 H3 重训，不必重采。
+
+## 2026-09-22  算力
+
+用户有两台 8 卡 SSH（5090 / 3090）。本 Agent 已生成专用 ed25519（fingerprint `SHA256:ODOD8BRfVyqO4F/JXg0bopEq/3ZI+XMCUVxRWnrwYOM`）。等用户把公钥写入两台 `authorized_keys` 并回传 host/user/repo。单卡作业脚本：`scripts/launch_ooo_job.sh`。先 3090 冒烟，再并行 seed。

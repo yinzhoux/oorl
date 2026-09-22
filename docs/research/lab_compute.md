@@ -1,0 +1,76 @@
+# 实验室算力（两台 8 卡 SSH）
+
+Cloud Agent 在 Cursor 托管机上，没有 GPU。训练在你的两台机器上跑：这边 SSH 过去起进程、看日志、收 `eval_retrain/score` 和 npz。
+
+| 机器 | 角色 |
+|------|------|
+| 8×3090 | 默认主战场。CUDA 稳，先冒烟，再并行 seed。 |
+| 8×5090 | 第二队列。先确认当前 PyTorch 能认卡，再跑 kitchen / 额外 seed。 |
+
+本仓库是单卡作业（`--world.train-device cuda`）。8 卡 = 最多 8 个独立 run，用 `CUDA_VISIBLE_DEVICES` 绑卡，**不要**做数据并行。
+
+---
+
+## 你需要做的（一次）
+
+1. 把下面这把公钥写进**两台**机器上训练用户的 `~/.ssh/authorized_keys`（不要用 root 日常训）。
+2. 在对话里回我：每台的 `host`、`port`、`user`、仓库路径、Python / conda、数据是否已经在、wandb 是否已 login。若要跳板机，写清跳板。
+3. **不要**把密码或私钥贴到对话里。
+
+公钥（fingerprint `SHA256:ODOD8BRfVyqO4F/JXg0bopEq/3ZI+XMCUVxRWnrwYOM`）：
+
+```
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKW+FdTrCowwcbASi+VhOt7wGpmdJO0D4F4nkygFKVI9 oorl-cloud-agent-31cb
+```
+
+两台都执行：
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKW+FdTrCowwcbASi+VhOt7wGpmdJO0D4F4nkygFKVI9 oorl-cloud-agent-31cb' >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+仓库与数据（每台一份即可）：
+
+```bash
+# 建议路径，你也可以用现成的
+git clone https://github.com/yinzhoux/oorl.git && cd oorl
+git fetch origin cursor/ooo-ioe-explore-31cb && git checkout cursor/ooo-ioe-explore-31cb
+# 按你平时的方式装依赖；5090 若官方 torch 不认 sm_120，用该卡可用的 CUDA wheel
+uv pip install -e ".[minari]"   # 或你现有的 conda
+wandb login
+# 先下载要用的 Minari 数据集，避免 8 个进程同时抢
+```
+
+回我时用这种格式：
+
+```
+3090: user@host:port  repo=/abs/path  python=/abs/python  data=ready  wandb=ok
+5090: user@host:port  repo=/abs/path  python=/abs/python  data=ready  wandb=ok
+jump: 无 | user@jump:port
+```
+
+---
+
+## 我连上之后怎么跑
+
+冒烟（3090 的 GPU0，约几分钟）：协议 A。
+
+主表（先 3090）：每个 GPU 一个作业。例如 6 卡同时：
+
+| GPU | 方法 | 任务 | seed |
+|-----|------|------|------|
+| 0–2 | RND | halfcheetah medium | 0,1,2 |
+| 3–5 | IOE | halfcheetah medium | 0,1,2 |
+
+5090 确认能跑后再铺 kitchen mixed，同样 3 seed × RND/IOE。
+
+启动：
+
+```bash
+CUDA_VISIBLE_DEVICES=3 ./scripts/launch_ooo_job.sh \
+  --bonus ioe --seed 0 --task mujoco/halfcheetah/medium-v0
+```
+
+日志在 `runs/logs/`，`D_on` 在 `runs/buffers/`。主指标仍是 `eval_retrain/score`。

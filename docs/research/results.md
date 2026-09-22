@@ -6,9 +6,9 @@
 
 | 时间 | 任务 | 方法 | seed | GPU | wandb | 阶段 | `eval/score` | `eval_retrain/score` | 备注 |
 |------|------|------|------|-----|-------|------|--------------|----------------------|------|
-| 2026-09-23 01:03 | halfcheetah medium | IOE 全预算 | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline 89% | **15343**（step 887000） | — | 预训平台；探索头 9041 |
+| 2026-09-23 01:03 | halfcheetah medium | IOE 全预算 | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | **online 4%** | **15311** | — | 已过完 offline；探索头 9183 |
 | 2026-09-23 02:02 | halfcheetah medium | shared offline IQL | 0 | — | wandb offline `8x3sfzdn` | **完成** | — | — | `runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt` |
-| 2026-09-23 03:42 | halfcheetah medium | RND from ckpt | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | online 28% | **15252** | — | 同 ckpt 初始化；探索头 9100 |
-| 2026-09-23 05:03 | halfcheetah medium | IOE from ckpt | 1 | 2 | [2hfz12w7](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/2hfz12w7) | online 11% | **15459** | — | 同 ckpt；探索头 6872（更低，非主指标） |
+| 2026-09-23 03:42 | halfcheetah medium | RND from ckpt | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | online 44% | **15423** | — | 探索头 11568 |
+| 2026-09-23 05:03 | halfcheetah medium | IOE from ckpt | 1 | 2 | [2hfz12w7](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/2hfz12w7) | online 26% | **15365** | — | 探索头 11556 |
 
 还没有 `eval_retrain` 终值。公平对照是「RND s0 from ckpt」对「IOE s1 from ckpt」（同一份 offline 头）。GPU0 全预算 IOE 是另一条曲线（offline 阶段也加了 IOE bonus）。

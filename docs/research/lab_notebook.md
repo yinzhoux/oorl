@@ -166,3 +166,12 @@ SSH 恢复。三份作业都健康，磁盘安静。用 seed 1 起同 ckpt 的 I
 - RND s0 from ckpt / GPU1：online **28%**。`eval/score` 15252，探索 9100。
 - IOE s1 from ckpt / GPU2：online **11%**。`eval/score` 15459，探索 6872。
 - 在线剥削头仍在 ~15.2–15.5k，差别小于波动。探索头 IOE 更低（符合 H4 预期，不是主指标）。无 `eval_retrain`。
+
+## 2026-09-23  第 14 轮
+
+全预算 IOE s0 已进入 **online**。三份都在 phase 1。磁盘再次暴读（`bi` ~2.2e6，wa 19%），速度掉到 1–5 it/s，GPU 利用率 0%。不杀作业、不加卡，等 I/O 过去。
+
+- IOE 全预算 s0：online 4%，`eval/score` **15311**，探索 9183。
+- RND from ckpt s0：online 44%，`eval/score` **15423**，探索 11568。
+- IOE from ckpt s1：online 26%，`eval/score` **15365**，探索 11556。
+- 剥削头仍重叠在 15.3–15.4k。无 `eval_retrain`。

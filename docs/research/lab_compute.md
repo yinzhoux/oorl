@@ -72,11 +72,20 @@ for h in 5090 rbt149; do echo "==== $h ===="; ssh -G "$h" | egrep '^(user|hostna
 
 5090 确认能跑后再铺 kitchen mixed，同样 3 seed × RND/IOE。
 
-启动：
+代码用 rsync 同步到 `~/zhoujianxun/repos/oorl-ioe`（不含 `.venv` / `.git`）。在 5090 上：
 
 ```bash
-CUDA_VISIBLE_DEVICES=3 ./scripts/launch_ooo_job.sh \
-  --bonus ioe --seed 0 --task mujoco/halfcheetah/medium-v0
+rsync -az --exclude '.venv/' --exclude '.git/' --exclude 'wandb/' \
+  /workspace/ 5090:~/zhoujianxun/repos/oorl-ioe/
+```
+
+起训（必须先绑一张卡）：
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+source ~/zhoujianxun/env_set.sh oorl
+cd ~/zhoujianxun/repos/oorl-ioe
+tmux new -d -s oorl-ioe-gpu0 './scripts/launch_ooo_job.sh --bonus ioe --seed 0'
 ```
 
 日志在 `runs/logs/`，`D_on` 在 `runs/buffers/`。主指标仍是 `eval_retrain/score`。

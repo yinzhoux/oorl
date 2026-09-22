@@ -62,11 +62,22 @@ mkdir -p runs/logs runs/buffers
 BUF="runs/buffers/${TAG}.npz"
 LOG="runs/logs/${TAG}.log"
 
-CMD=(
-  python main_offline2online2offline.py
-  --algo iql-ooo
-  --task "$TASK"
-  --algo.explore-bonus "$BONUS"
+IOE_YAML="configs/ooo/iql-ooo/${STEM}_ioe.yaml"
+if [[ "$BONUS" == "ioe" && -f "$IOE_YAML" ]]; then
+  CMD=(
+    python main_offline2online2offline.py
+    --config "$IOE_YAML"
+  )
+else
+  CMD=(
+    python main_offline2online2offline.py
+    --algo iql-ooo
+    --task "$TASK"
+    algo:iql-ooo
+    --algo.explore-bonus "$BONUS"
+  )
+fi
+CMD+=(
   --train.offline-updates "$OFFLINE_UPDATES"
   --train.online-frames "$ONLINE_FRAMES"
   --train.eval-freq "$EVAL_FREQ"

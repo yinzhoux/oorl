@@ -106,3 +106,13 @@ SSH 恢复。IOE seed0 仍在 GPU0 / tmux `oorl-ioe-gpu0`，进程 36 min，无 
 - 这是 D_off 预训中的平行头，还不是 `eval_retrain`
 
 整机仍不空：load 24.5，`bi` ~2.1e6 块/秒，wa 11%。GPU1/2/3/5 显存空，但磁盘没缓，**不开** `--pretrain-only`。4/6/7 仍被占。无 ckpt。
+
+## 2026-09-23  第 7 轮
+
+磁盘已静（`bi=0`, `wa=0`），IOE 回到 ~95 it/s。
+
+- IOE：`174530–180110/1e6`（17–18%），GPU0 24%
+- wandb step 175700：**`eval/score` = 10867**（预训剥削头，比 14% 时的 6213 升了）；`eval_explore` = 1949
+- 在 GPU1 起 `--pretrain-only`，tyro 不吃 `False`/`True`，要 `--train.no-offline-bonus` / `--train.stop-after-offline`。已修并重拉。
+
+4/6/7 未碰。ckpt 写出前不跑 RND。

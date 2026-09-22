@@ -11,7 +11,7 @@
 
 不要用 `eval_explore/score` 或 `rollout/episode_return` 当成功标准。
 
-建议 `wandb.group`：`ooo-ioe`，run name 里写清 `bonus` 和 `seed`。
+建议 `wandb.group`：`ooo-ioe`，run name 里写清 `bonus` 和 `seed`。启动脚本会传 `--train.seed`。
 
 ---
 

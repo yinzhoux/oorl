@@ -1,10 +1,23 @@
+import random
 import time
 import types
 from contextlib import contextmanager
 from dataclasses import fields, is_dataclass
 
+import numpy as np
 import torch
 import wandb
+
+
+def set_seed(seed: int) -> int:
+    """Seed Python / NumPy / Torch. Call after CUDA_VISIBLE_DEVICES is set."""
+    seed = int(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    return seed
 
 
 class TimeStats:

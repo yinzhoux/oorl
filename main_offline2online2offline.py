@@ -1,7 +1,5 @@
 """Offline → online (optimistic explore) → offline retrain (task-only exploit)."""
 
-import datetime
-
 import numpy as np
 import tqdm
 
@@ -9,7 +7,7 @@ from algos import choose_algo, iql, make_agent, ooo_iql
 from buffer import Buffer, sample_mixed, schedule_offline_ratio
 from config import OOOConfig, parse
 from ooo_retrain import run_final_retrain
-from train_utils import TimeStats, as_log_dict, init_wandb, remap_eval_prefix, resolve_retrain_updates
+from train_utils import TimeStats, as_log_dict, init_wandb, remap_eval_prefix, resolve_retrain_updates, set_seed
 from world import World
 
 
@@ -21,6 +19,7 @@ def main():
             f"main_offline2online2offline expects algo iql-ooo, got {cfg.algo.name!r}"
         )
 
+    set_seed(cfg.train.seed)
     world = World(cfg.world)
     online_buf = Buffer(
         world.buffer.observation_example,
@@ -29,7 +28,8 @@ def main():
         buffer_device=cfg.world.buffer_device,
         train_device=cfg.world.train_device,
     )
-    run_name = f"{cfg.algo.name}_{cfg.world.task_name}_ooo_{datetime.datetime.now()}"
+    bonus = getattr(cfg.algo, "explore_bonus", "rnd")
+    run_name = f"{cfg.algo.name}_{cfg.world.task_name}_{bonus}_s{cfg.train.seed}"
 
     agent = make_agent(
         algo.Agent,

@@ -61,3 +61,17 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 只用 5090（`xubotian@113.96.35.213:2223`）。env 为 `source ~/zhoujianxun/env_set.sh oorl`。rbt149 校园网直连超时，已放弃。
 
 曾在未设 `CUDA_VISIBLE_DEVICES` 时 `import torch`，远程 SSH 随后超时。之后：**每作业只绑一张空闲卡**；启动脚本无单卡变量则拒绝运行。5090 恢复后再冒烟。
+
+## 2026-09-23  第 3 轮（自跑）
+
+用户改成：自己跑实验、看结果、做分析，不要问。5090 上已有 IOE halfcheetah medium seed0（tmux `oorl-ioe-gpu0`，GPU0，wandb `an0zbgbt`）。
+
+本轮：
+
+1. 确认 IOE 健康：约 2% offline pretrain，~100 it/s，GPU0 约 1.1 GiB / 23%，机温正常。
+2. 启动脚本限制 `TORCHINDUCTOR_COMPILE_THREADS=2`（默认会拉满 32 个 compile worker）。
+3. 训练入口加 `--train.seed`，wandb run name 写成 `{bonus}_s{seed}`。
+4. 在确认 GPU1 空闲后起 RND seed0 对照（一张卡）。
+5. 主指标还没到 `eval_retrain`；offline 约 2.7 h，全程大约十几个小时。
+
+没有终值之前不下 H2 结论。

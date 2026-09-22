@@ -9,6 +9,8 @@ Cloud Agent 在 Cursor 托管机上，没有 GPU。训练只在 `5090`（`xuboti
 - 只挑当时空闲的卡（显存低、利用率低）。别人占用的卡不碰。
 - 激活环境 / `import torch` 之前必须已经绑好这一张卡。这台共用机不设 `CUDA_VISIBLE_DEVICES` 会初始化全部 8 张 5090，容易把 SSH 拖死。
 - 不做数据并行，不一次拉满 8 卡。
+- `scripts/launch_ooo_job.sh` 会把 inductor / OpenMP 线程压到 2–4，避免 compile worker 把共用 CPU 打满。
+- 监控用 `python scripts/ooo_lab_status.py`，不要 `tail` 整份带 `\r` 的 tqdm 日志。
 
 ---
 

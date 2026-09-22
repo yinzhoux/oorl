@@ -5,9 +5,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import numpy as np
+import torch
 
 from buffer import Buffer
-from train_utils import resolve_retrain_updates
+from train_utils import resolve_retrain_updates, set_seed
 
 
 def test_buffer_npz_roundtrip(tmp_path):
@@ -43,6 +44,35 @@ def test_resolve_retrain_updates():
     assert resolve_retrain_updates(cfg, exploit_updates=77) == 12
     cfg.retrain_updates = 0
     assert resolve_retrain_updates(cfg) == 150
+
+
+def test_set_seed_reproduces_torch():
+    set_seed(7)
+    a = torch.randn(4)
+    set_seed(7)
+    b = torch.randn(4)
+    assert torch.allclose(a, b)
+
+
+def test_ooo_lab_status_parses_tqdm(tmp_path):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "ooo_lab_status", Path(__file__).resolve().parents[1] / "scripts" / "ooo_lab_status.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    log = tmp_path / "job.log"
+    log.write_text(
+        "wandb: View run at https://wandb.ai/org/oorl/runs/abc\n"
+        "ooo offline pretrain:   2%|▏         | 19586/1000000 [03:17<2:41:38, 101.08it/s]\n"
+    )
+    info = mod.summarize(log)
+    assert info["progress"]["step"] == 19586
+    assert info["progress"]["total"] == 1_000_000
+    assert "abc" in info["wandb"]
 
 
 def test_empty_buffer_save_raises(tmp_path):

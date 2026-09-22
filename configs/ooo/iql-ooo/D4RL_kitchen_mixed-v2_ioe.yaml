@@ -21,6 +21,7 @@ train:
   eval_freq: 10000
   eval_episodes: 10
   time_sync_cuda: false
+  seed: 0
 wandb:
   project: oorl
   group: ooo-ioe

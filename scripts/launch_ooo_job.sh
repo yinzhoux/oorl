@@ -54,6 +54,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Shared box: inductor defaults to nproc compile workers and can spike load.
+export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-2}"
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+export MKL_NUM_THREADS="${MKL_NUM_THREADS:-4}"
+export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-4}"
+export NUMEXPR_NUM_THREADS="${NUMEXPR_NUM_THREADS:-4}"
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 STEM="${TASK//\//_}"
@@ -81,6 +88,7 @@ CMD+=(
   --train.offline-updates "$OFFLINE_UPDATES"
   --train.online-frames "$ONLINE_FRAMES"
   --train.eval-freq "$EVAL_FREQ"
+  --train.seed "$SEED"
   --train.save-online-buffer "$BUF"
   --wandb.group ooo-ioe
   --wandb.mode "$WANDB_MODE"

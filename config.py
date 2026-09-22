@@ -83,6 +83,7 @@ class O2OTrainCfg:
     eval_freq: int = 10_000
     eval_episodes: int = 10
     time_sync_cuda: bool = False
+    seed: int = 0
     # H3 / reuse: dump raw D_on after online collection; reload in main_ooo_retrain.py
     save_online_buffer: str = ""
     online_buffer_path: str = ""

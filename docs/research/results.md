@@ -6,8 +6,8 @@
 
 | 时间 | 任务 | 方法 | seed | GPU | wandb | 阶段 | `eval/score` | `eval_retrain/score` | 备注 |
 |------|------|------|------|-----|-------|------|--------------|----------------------|------|
-| 2026-09-23 01:03 | halfcheetah medium | IOE | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline 42% @ 92 it/s | **15288**（step 425250） | — | 预训继续升；探索头 9333。GPU0 |
-| 2026-09-23 02:02 | halfcheetah medium | shared offline IQL | 0 | 1 | wandb offline `8x3sfzdn` | offline 57% @ 235 it/s | — | — | exploit-only；ETA ~31 min 写 ckpt |
-| 2026-09-23 01:10 | halfcheetah medium | RND | 0 | 1 | — | 启动失败 | — | — | tyro 把 `--train.*` 绑到 `algo:iql-ooo`；已修，等待共享 ckpt 再重跑 |
+| 2026-09-23 01:03 | halfcheetah medium | IOE | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline 62% @ ~100 it/s | **15424**（step 539500） | — | 全预算预训中；探索头 8927。GPU0 |
+| 2026-09-23 02:02 | halfcheetah medium | shared offline IQL | 0 | 1 | wandb offline `8x3sfzdn` | **完成** 1e6 / 99 min | — | — | `runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt`（13.3 MB） |
+| 2026-09-23 03:42 | halfcheetah medium | RND | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | online（跳过 offline） | — | — | `--load-offline-ckpt` 共享头；~106 it/s |
 
-还没有可比较的终值。共享 offline ckpt 尚未写出。2026-09-23 01:18 起 5090 SSH 超时，本拍没有新指标。
+还没有可比较的终值。共享 offline ckpt 大约 30 分钟后写出，之后再上 RND。

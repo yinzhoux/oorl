@@ -116,3 +116,11 @@ SSH 恢复。IOE seed0 仍在 GPU0 / tmux `oorl-ioe-gpu0`，进程 36 min，无 
 - 在 GPU1 起 `--pretrain-only`，tyro 不吃 `False`/`True`，要 `--train.no-offline-bonus` / `--train.stop-after-offline`。已修并重拉。
 
 4/6/7 未碰。ckpt 写出前不跑 RND。
+
+## 2026-09-23  第 8 轮
+
+两份作业都健康，磁盘 `bi=0`。load 5 min 仍高（~97），不加第三卡。
+
+- IOE GPU0：`223800/1e6`（22%），~85 it/s。wandb step 224050：`eval/score` **7458**（比 175k 时的 10867 回落，预训波动），`eval_explore` 2359。
+- 共享 pretrain GPU1：`89999/1e6`（9%），~230 it/s，ETA ~66 min。`runs/ckpts/` 仍空。
+- 无 ckpt，不上 RND。4/6/7 不碰。

@@ -175,3 +175,12 @@ SSH 恢复。三份作业都健康，磁盘安静。用 seed 1 起同 ckpt 的 I
 - RND from ckpt s0：online 44%，`eval/score` **15423**，探索 11568。
 - IOE from ckpt s1：online 26%，`eval/score` **15365**，探索 11556。
 - 剥削头仍重叠在 15.3–15.4k。无 `eval_retrain`。
+
+## 2026-09-23  第 15 轮
+
+SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加第四卡。
+
+- IOE 全预算 s0：online **24%**，`eval/score` **15287**，探索 9198。
+- RND from ckpt：online **66%**（最先结束 online），`eval/score` **15131**，探索 11936。
+- IOE from ckpt s1：online **46%**，`eval/score` **15453**，探索 10067。
+- 同 ckpt 对照里 IOE 剥削头高约 300，仍可能是噪声。无 `eval_retrain`。

@@ -1,0 +1,53 @@
+world:
+  suite: minari
+  task_name: mujoco/halfcheetah/medium-v0
+  dataset_dir: ./.ogbench
+  max_episode_steps: 1000
+  buffer_size: 1000000
+  train_device: cuda
+  buffer_device: cuda
+  state_normalization: true
+  obs_norm_eps: 1.0e-06
+train:
+  offline_updates: 1000000
+  online_frames: 1000000
+  rev_utd_ratio: 1
+  batch_size: 256
+  data_schedule: natural
+  offline_ratio: 0.5
+  offline_ratio_start: 1.0
+  offline_ratio_end: 0.5
+  log_freq: 50
+  eval_freq: 10000
+  eval_episodes: 10
+  time_sync_cuda: false
+wandb:
+  project: oorl
+  group: ooo-ioe
+  mode: online
+algo_name: iql-ooo
+algo:
+  name: iql-ooo
+  gamma: 0.99
+  tau: 0.005
+  expectile_f: 0.7
+  beta: 3.0
+  normalize_adv: false
+  actor_lr: 0.0003
+  critic_lr: 0.0003
+  value_lr: 0.0003
+  actor_delayed: 1
+  critic_mode: min
+  fused_adam: true
+  zero_grad_set_to_none: true
+  compile_nets: true
+  explore_bonus: ioe
+  rnd_hidden_dims:
+  - 512
+  - 512
+  rnd_lr: 0.0001
+  rnd_update_proportion: 0.25
+  intrinsic_scale: 0.5
+  ioe_q_coef: 0.0
+  ioe_action_bandwidth: 0.5
+  ioe_coverage_power: 1.0

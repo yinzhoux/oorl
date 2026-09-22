@@ -1,0 +1,198 @@
+"""CPU tests for influence-optimal exploration. No env / GPU required."""
+
+from __future__ import annotations
+
+import numpy as np
+import torch
+
+from algos import iql, ooo_iql
+from algos.modules.influence import raw_influence
+
+
+def _as_float(x):
+    return float(x.detach().item()) if torch.is_tensor(x) else float(x)
+
+
+def _tiny_iql_cfg():
+    cfg = iql.AlgoConfig()
+    cfg.compile_nets = False
+    cfg.fused_adam = False
+    cfg.actor_hidden_dims = [32, 32]
+    cfg.critic_hidden_dims = [32, 32]
+    cfg.value_hidden_dims = [32, 32]
+    return cfg
+
+
+def _tiny_ooo_cfg(explore_bonus: str):
+    cfg = ooo_iql.AlgoConfig()
+    cfg.compile_nets = False
+    cfg.fused_adam = False
+    cfg.explore_bonus = explore_bonus
+    cfg.actor_hidden_dims = [32, 32]
+    cfg.critic_hidden_dims = [32, 32]
+    cfg.value_hidden_dims = [32, 32]
+    cfg.rnd_hidden_dims = (16, 16)
+    return cfg
+
+
+def _make_iql(obs_dim=6, act_dim=3, seed=0):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    obs = np.zeros(obs_dim, dtype=np.float32)
+    act = np.zeros(act_dim, dtype=np.float32)
+    return iql.Agent(obs, act, _tiny_iql_cfg(), device="cpu")
+
+
+def _batch_from_actions(agent, observations, actions):
+    n = observations.shape[0]
+    next_obs = observations + 0.01
+    return {
+        "observations": observations,
+        "actions": actions,
+        "next_observations": next_obs,
+        "rewards": torch.zeros(n, 1),
+        "terminated": torch.zeros(n, 1),
+        "truncated": torch.zeros(n, 1),
+    }
+
+
+def test_good_action_outranks_bad_action():
+    agent = _make_iql()
+    obs = torch.randn(16, 6)
+    with torch.no_grad():
+        mu = agent.actor(obs, deterministic=True)
+    mu_leaf = mu.detach().requires_grad_(True)
+    q = agent.critic_target(obs, mu_leaf)
+    q_grad = torch.autograd.grad(q.sum(), mu_leaf)[0].detach()
+    direction = q_grad / q_grad.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+    good = (mu + 0.2 * direction).clamp(-0.9, 0.9)
+    bad = (mu - 0.2 * direction).clamp(-0.9, 0.9)
+
+    i_good, _ = raw_influence(agent, _batch_from_actions(agent, obs, good), q_coef=0.0)
+    i_bad, _ = raw_influence(agent, _batch_from_actions(agent, obs, bad), q_coef=0.0)
+    assert i_good.mean().item() > i_bad.mean().item()
+    assert (i_good > i_bad).float().mean().item() >= 0.8
+
+
+def test_on_policy_large_td_has_larger_q_term():
+    agent = _make_iql(seed=1)
+    obs = torch.randn(8, 6)
+    with torch.no_grad():
+        mu = agent.actor(obs, deterministic=True)
+    near = mu.detach()
+    far = (mu + 1.2).clamp(-0.99, 0.99)
+
+    high = _batch_from_actions(agent, obs, near)
+    high["rewards"] = torch.full((8, 1), 5.0)
+    low = _batch_from_actions(agent, obs, far)
+    low["rewards"] = torch.zeros(8, 1)
+
+    _, info_high = raw_influence(agent, high, q_coef=1.0)
+    _, info_low = raw_influence(agent, low, q_coef=1.0)
+    assert _as_float(info_high["train/ioe_q_mean"]) > _as_float(info_low["train/ioe_q_mean"])
+
+
+def test_actor_step_delta_f_matches_influence_sign():
+    """One AWR actor step on a singleton should move Q(s, μ) with the sign of I_π."""
+    matches = 0
+    trials = 12
+    for seed in range(trials):
+        agent = _make_iql(seed=seed)
+        obs = torch.randn(1, 6)
+        with torch.no_grad():
+            mu = agent.actor(obs, deterministic=True)
+        mu_leaf = mu.detach().requires_grad_(True)
+        q_grad = torch.autograd.grad(agent.critic_target(obs, mu_leaf).sum(), mu_leaf)[0]
+        direction = q_grad / q_grad.norm().clamp(min=1e-6)
+        # alternate good / bad pulls so both signs appear
+        sign = 1.0 if seed % 2 == 0 else -1.0
+        action = (mu.detach() + sign * 0.25 * direction.detach()).clamp(-0.9, 0.9)
+        batch = _batch_from_actions(agent, obs, action)
+        score, _ = raw_influence(agent, batch, q_coef=0.0)
+
+        with torch.no_grad():
+            f0 = agent.critic_target(obs, agent.actor(obs, deterministic=True))
+        loss, _, _ = agent.actor_loss(batch, collect_info=False)
+        agent.actor_optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        agent.actor_optimizer.step()
+        with torch.no_grad():
+            f1 = agent.critic_target(obs, agent.actor(obs, deterministic=True))
+        delta = (f1 - f0).item()
+        if score.item() == 0.0:
+            continue
+        if (delta > 0) == (score.item() > 0):
+            matches += 1
+    assert matches >= 8
+
+
+def test_ooo_ioe_update_runs():
+    cfg = _tiny_ooo_cfg("ioe")
+    obs = np.zeros(4, dtype=np.float32)
+    act = np.zeros(2, dtype=np.float32)
+    agent = ooo_iql.Agent(obs, act, cfg, device="cpu")
+    assert agent.rnd is None
+    assert agent.ioe is not None
+    n = 8
+    batch = {
+        "observations": torch.randn(n, 4),
+        "actions": torch.randn(n, 2).clamp(-0.9, 0.9),
+        "next_observations": torch.randn(n, 4),
+        "rewards": torch.randn(n, 1),
+        "terminated": torch.zeros(n, 1),
+        "truncated": torch.zeros(n, 1),
+    }
+    info = agent.update(batch, collect_info=True)
+    assert "explore/train/ioe_pi_mean" in info
+    assert "exploit/train/critic_loss" in info
+    assert agent.exploit_updates == 1
+
+
+def test_ooo_rnd_still_default():
+    cfg = _tiny_ooo_cfg("rnd")
+    agent = ooo_iql.Agent(np.zeros(3, dtype=np.float32), np.zeros(2, dtype=np.float32), cfg, device="cpu")
+    assert agent.rnd is not None
+    assert agent.ioe is None
+
+
+def _clone_iql(agent, obs_dim=6, act_dim=3):
+    cloned = iql.Agent(
+        np.zeros(obs_dim, dtype=np.float32),
+        np.zeros(act_dim, dtype=np.float32),
+        agent.cfg,
+        device=agent.device,
+    )
+    cloned.actor.load_state_dict(agent.actor.state_dict())
+    cloned.critic.load_state_dict(agent.critic.state_dict())
+    cloned.critic_target.load_state_dict(agent.critic_target.state_dict())
+    cloned.value.load_state_dict(agent.value.state_dict())
+    return cloned
+
+
+def test_top_half_update_beats_bottom_half_on_surrogate():
+    """Updating exploit on high-I_π transitions should raise f more than low-I_π."""
+    agent = _make_iql(seed=2)
+    n = 64
+    obs = torch.randn(n, 6)
+    with torch.no_grad():
+        mu = agent.actor(obs, deterministic=True)
+    noise = torch.randn_like(mu) * 0.35
+    actions = (mu + noise).clamp(-0.9, 0.9)
+    batch = _batch_from_actions(agent, obs, actions)
+    score, _ = raw_influence(agent, batch, q_coef=0.0)
+    order = score.squeeze(-1).argsort(descending=True)
+    top = {k: v[order[: n // 2]] for k, v in batch.items()}
+    bot = {k: v[order[n // 2 :]] for k, v in batch.items()}
+
+    def delta_f(data):
+        cloned = _clone_iql(agent)
+        loss, _, _ = cloned.actor_loss(data, collect_info=False)
+        cloned.actor_optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        cloned.actor_optimizer.step()
+        with torch.no_grad():
+            f0 = agent.critic_target(obs, agent.actor(obs, deterministic=True)).mean()
+            f1 = cloned.critic_target(obs, cloned.actor(obs, deterministic=True)).mean()
+        return (f1 - f0).item()
+
+    assert delta_f(top) > delta_f(bot)

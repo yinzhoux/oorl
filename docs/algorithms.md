@@ -1,7 +1,15 @@
 # Algorithms
 We implement the following algorithms:
 
-ddpg, td3, sac, bcq, cql, awac, iql, iql-ooo (decoupled explore/exploit + RND), recap-style.
+ddpg, td3, sac, bcq, cql, awac, iql, iql-ooo (decoupled explore/exploit; bonus `rnd` | `ioe` | `ioe_rnd`), recap-style.
+
+`iql-ooo` exploration bonus (explore head only; exploit / retrain stay task-reward):
+
+| `algo.explore_bonus` | meaning |
+|----------------------|---------|
+| `rnd` | OOO paper RND novelty (default) |
+| `ioe` | first-order influence of a transition on exploit \(J\) (see [research/ioe_method.md](research/ioe_method.md)) |
+| `ioe_rnd` | IOE \(\times\) RND\(^{\texttt{ioe\_coverage\_power}}\) (influence with coverage diminishing returns) |
 
 ## Offline–online data schedule (`O2OTrainCfg.data_schedule`)
 

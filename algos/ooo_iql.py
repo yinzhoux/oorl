@@ -1,10 +1,15 @@
 """
 IQL for OOO-style decoupled exploration / exploitation.
 
-Explore agent trains on r + alpha * RND; only it interacts with the env.
+Explore agent trains on r + alpha * bonus; only it interacts with the env.
 Exploit (follow) agent trains in parallel on task reward only and is the
 eval / output policy. Final offline retrain of a fresh exploit is handled
 in main_offline2online2offline.py.
+
+`explore_bonus`:
+  rnd     — OOO paper RND novelty (baseline)
+  ioe     — first-order influence of the transition on exploit J
+  ioe_rnd — IOE × RND^power (influence with OED-style diminishing coverage)
 """
 
 from dataclasses import dataclass
@@ -15,9 +20,13 @@ import torch
 import torch.nn as nn
 
 from . import iql
+from .modules.influence import InfluenceEstimator
 from .modules.rnd import RND
 from network_utils import clamp
 from train_utils import TimeStats, add_prefix, scalar
+
+
+_VALID_BONUS = ("rnd", "ioe", "ioe_rnd")
 
 
 @dataclass
@@ -49,11 +58,15 @@ class AlgoConfig:
     zero_grad_set_to_none: bool = True
     compile_nets: bool = True
 
-    # RND (explore side only)
+    # Exploration bonus (explore side only). Exploit / retrain stay task-r.
+    explore_bonus: str = "rnd"  # rnd | ioe | ioe_rnd
     rnd_hidden_dims: Sequence[int] = (512, 512)
     rnd_lr: float = 1e-4
     rnd_update_proportion: float = 0.25
     intrinsic_scale: float = 0.5
+    ioe_q_coef: float = 0.0
+    ioe_action_bandwidth: float = 0.5
+    ioe_coverage_power: float = 1.0
 
 
 def make_iql_cfg(cfg: AlgoConfig) -> iql.AlgoConfig:
@@ -95,35 +108,69 @@ class Agent:
         self.observation_example = observation_example
         self.action_example = action_example
 
+        bonus = (cfg.explore_bonus or "rnd").lower()
+        if bonus not in _VALID_BONUS:
+            raise ValueError(f"explore_bonus must be one of {_VALID_BONUS}, got {cfg.explore_bonus!r}")
+        self.explore_bonus = bonus
+
         iql_cfg = make_iql_cfg(cfg)
         self.explore = iql.Agent(observation_example, action_example, iql_cfg, device=device)
         self.exploit = iql.Agent(observation_example, action_example, iql_cfg, device=device)
 
-        self.rnd = RND(
-            observation_example,
-            hidden_dims=cfg.rnd_hidden_dims,
-            lr=cfg.rnd_lr,
-            update_proportion=cfg.rnd_update_proportion,
-            device=device,
-        )
+        self.rnd = None
+        if bonus in ("rnd", "ioe_rnd"):
+            self.rnd = RND(
+                observation_example,
+                hidden_dims=cfg.rnd_hidden_dims,
+                lr=cfg.rnd_lr,
+                update_proportion=cfg.rnd_update_proportion,
+                device=device,
+            )
+        self.ioe = None
+        if bonus in ("ioe", "ioe_rnd"):
+            self.ioe = InfluenceEstimator(
+                q_coef=cfg.ioe_q_coef,
+                action_bandwidth=cfg.ioe_action_bandwidth,
+                device=device,
+            )
 
         self.exploit_updates = 0
         self.time_stats = TimeStats()
 
     def _with_intrinsic(self, batch: dict, r_i: torch.Tensor) -> dict:
-        """Shallow-copy batch with task reward + scaled RND bonus for explore Q."""
+        """Shallow-copy batch with task reward + scaled explore bonus."""
         out = dict(batch)
         ri = r_i.unsqueeze(-1) if r_i.ndim == 1 else r_i
         out["rewards"] = batch["rewards"] + self.cfg.intrinsic_scale * ri
         return out
 
+    def _exploration_bonus(self, batch, collect_info: bool) -> tuple[torch.Tensor, dict]:
+        if self.explore_bonus == "rnd":
+            r_i, info = self.rnd.update(batch, collect_info=collect_info)
+            return r_i, add_prefix(info, "explore/")
+
+        if self.explore_bonus == "ioe":
+            r_i, info = self.ioe.update(self.exploit, batch, collect_info=collect_info)
+            return r_i, add_prefix(info, "explore/")
+
+        r_ioe, ioe_info = self.ioe.update(self.exploit, batch, collect_info=collect_info)
+        r_rnd, rnd_info = self.rnd.update(batch, collect_info=collect_info)
+        power = float(self.cfg.ioe_coverage_power)
+        r_i = r_ioe * r_rnd.clamp(min=1e-6).pow(power)
+        info = {}
+        info.update(add_prefix(ioe_info, "explore/"))
+        info.update(add_prefix(rnd_info, "explore/"))
+        if collect_info:
+            info["explore/train/ioe_rnd_bonus_mean"] = scalar(r_i.mean())
+        return r_i, info
+
     def update(self, batch, update_actor: bool = True, collect_info: bool = True):
         infos = {}
 
-        with self.time_stats.span("rnd"):
-            r_i, rnd_info = self.rnd.update(batch, collect_info=collect_info)
+        with self.time_stats.span("bonus"):
+            r_i, bonus_info = self._exploration_bonus(batch, collect_info=collect_info)
         if collect_info:
-            infos.update(add_prefix(rnd_info, "explore/"))
+            infos.update(bonus_info)
             infos["explore/train/intrinsic_reward"] = scalar(r_i.mean())
             infos["explore/train/augmented_reward"] = scalar(
                 (batch["rewards"].squeeze(-1) + self.cfg.intrinsic_scale * r_i).mean()

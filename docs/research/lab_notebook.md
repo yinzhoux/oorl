@@ -157,3 +157,12 @@ SSH 恢复。三份作业都健康，磁盘安静。用 seed 1 起同 ckpt 的 I
 - RND s0 from ckpt / GPU1：online **16%**，`eval/score` **15405**，探索头 8938。wandb `jdpyvouc`。
 - IOE s1 from ckpt / GPU2：已跳过 offline 进入 online（wandb `2hfz12w7`），~115 it/s。头来自 s0 ckpt，online RNG 为 seed 1。
 - 4/6/7 不碰。仍无 `eval_retrain`。
+
+## 2026-09-23  第 13 轮
+
+三份作业都活着。整机 load **248/183/107**，GPU4 虽空着也不再开新作业。
+
+- 全预算 IOE s0 / GPU0：offline **89%**，ETA ~18 min。`eval/score` 15343，探索 9041。
+- RND s0 from ckpt / GPU1：online **28%**。`eval/score` 15252，探索 9100。
+- IOE s1 from ckpt / GPU2：online **11%**。`eval/score` 15459，探索 6872。
+- 在线剥削头仍在 ~15.2–15.5k，差别小于波动。探索头 IOE 更低（符合 H4 预期，不是主指标）。无 `eval_retrain`。

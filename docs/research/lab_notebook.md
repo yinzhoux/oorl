@@ -148,3 +148,12 @@ load 已落到 9.6/16/30，磁盘安静。ckpt 未齐，仍不加第三卡。
 - IOE GPU0：`616595/1e6`（62%），~128 it/s。wandb step 539500：`eval/score` **15424**，`eval_explore` 8927。
 - RND GPU1：从该 ckpt **跳过 offline**，已在 online（wandb `jdpyvouc`），起步 ~106 it/s。
 - load 从尖峰回落。4/6/7 不碰。主指标仍要等两边的 `eval_retrain`。
+
+## 2026-09-23  第 12 轮
+
+SSH 恢复。三份作业都健康，磁盘安静。用 seed 1 起同 ckpt 的 IOE，避免覆盖 GPU0 的 seed0 日志。
+
+- 全预算 IOE s0 / GPU0：offline **77%**，`eval/score` **15316**（预训平台），探索头 9026。wandb `an0zbgbt`。
+- RND s0 from ckpt / GPU1：online **16%**，`eval/score` **15405**，探索头 8938。wandb `jdpyvouc`。
+- IOE s1 from ckpt / GPU2：已跳过 offline 进入 online（wandb `2hfz12w7`），~115 it/s。头来自 s0 ckpt，online RNG 为 seed 1。
+- 4/6/7 不碰。仍无 `eval_retrain`。

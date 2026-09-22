@@ -51,3 +51,11 @@ YAML under `configs/o2o/{iql,awac}/` and `configs/ooo/iql-ooo/`. OOO defaults to
 
 OOO exploration bonus (explore head only): `--algo.explore-bonus {rnd,ioe,ioe_rnd}`. IOE is first-order influence of a transition on exploit \(J\); see [docs/research/ioe_method.md](docs/research/ioe_method.md) and [docs/research/experiment_protocol.md](docs/research/experiment_protocol.md).
 
+```bash
+# dump D_on during OOO, then retrain a fresh exploit on that buffer (H3)
+python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
+  --algo.explore-bonus ioe --train.save-online-buffer runs/hc_ioe_seed0.npz
+python main_ooo_retrain.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
+  --train.online-buffer-path runs/hc_ioe_seed0.npz
+```
+

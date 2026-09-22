@@ -23,3 +23,5 @@ Used by `main_offline2online` / `main_offline2online2offline` when mixing buffer
 | `linear_decay` | lerp `offline_ratio_start` → `offline_ratio_end` over online frames |
 
 Final OOO retrain freezes `linear_decay` at `offline_ratio_end`; other modes use the resolved ratio on the final buffer sizes.
+
+`--train.save-online-buffer PATH.npz` dumps raw \(D_{\mathrm{on}}\) after the online phase. `python main_ooo_retrain.py --train.online-buffer-path PATH.npz` retrains a fresh IQL exploit on \(D_{\mathrm{off}}\cup D_{\mathrm{on}}\) (same mix rule). Use this for the H3 buffer-swap check.

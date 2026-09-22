@@ -83,6 +83,11 @@ class O2OTrainCfg:
     eval_freq: int = 10_000
     eval_episodes: int = 10
     time_sync_cuda: bool = False
+    # H3 / reuse: dump raw D_on after online collection; reload in main_ooo_retrain.py
+    save_online_buffer: str = ""
+    online_buffer_path: str = ""
+    # 0 => use exploit_updates (OOO main) or offline_updates + online_frames / rev_utd
+    retrain_updates: int = 0
 
 
 def _offline_world() -> WorldCfg:

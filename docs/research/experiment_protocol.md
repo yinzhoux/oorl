@@ -27,6 +27,12 @@ python main_offline2online2offline.py \
 
 应正常结束，日志里有 `explore/train/ioe_pi_mean`。若这里就炸，把 traceback 发我。
 
+采集时请顺手存 \(D_{\mathrm{on}}\)（后面 H3 用，几乎不占训练时间）：
+
+```bash
+--train.save-online-buffer runs/hc_ioe_seed0.npz
+```
+
 ---
 
 ## B. 主比较（需要可观结果）
@@ -85,7 +91,27 @@ python main_offline2online2offline.py --config configs/ooo/iql-ooo/mujoco_halfch
 
 ---
 
-## D. 先不要做
+## D. H3（有 B 的 npz 之后再跑）
+
+同一 \(\mathcal{A}_{\mathrm{ext}}\)、同一 \(T\)，只换 \(D_{\mathrm{on}}\)：
+
+```bash
+python main_ooo_retrain.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
+  --train.online-buffer-path runs/hc_ioe_seed0.npz \
+  --train.retrain-updates 2000000 \
+  --wandb.group ooo-ioe-h3
+
+python main_ooo_retrain.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
+  --train.online-buffer-path runs/hc_rnd_seed0.npz \
+  --train.retrain-updates 2000000 \
+  --wandb.group ooo-ioe-h3
+```
+
+`retrain-updates` 必须两边相同。默认 OOO 全预算大约是 `offline_updates + online_frames`（`rev_utd=1` 时为 2e6）。只比 `eval_retrain/score`。
+
+---
+
+## E. 先不要做
 
 - 不要为了抬探索者回报去改 IQL 的 \(\beta,\tau\) 或 `data_schedule`
 - 不要在主表里混进“换了剥削算法”的 run

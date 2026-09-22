@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from algos import iql, ooo_iql
-from algos.modules.influence import raw_influence
+from algos.modules.influence import raw_influence, spearman_rank
 
 
 def _as_float(x):
@@ -196,3 +196,33 @@ def test_top_half_update_beats_bottom_half_on_surrogate():
         return (f1 - f0).item()
 
     assert delta_f(top) > delta_f(bot)
+
+
+def test_ioe_correlates_with_finite_diff_delta_f():
+    """I_π should rank singleton AWR steps the same way as measured ΔQ(s, μ)."""
+    agent = _make_iql(seed=4)
+    n = 20
+    obs = torch.randn(n, 6)
+    with torch.no_grad():
+        mu = agent.actor(obs, deterministic=True)
+    actions = (mu + 0.3 * torch.randn_like(mu)).clamp(-0.9, 0.9)
+    batch = _batch_from_actions(agent, obs, actions)
+    scores, _ = raw_influence(agent, batch, q_coef=0.0)
+
+    deltas = []
+    for i in range(n):
+        z = {k: v[i : i + 1] for k, v in batch.items()}
+        cloned = _clone_iql(agent)
+        with torch.no_grad():
+            s = obs[i : i + 1]
+            f0 = cloned.critic_target(s, cloned.actor(s, deterministic=True))
+        loss, _, _ = cloned.actor_loss(z, collect_info=False)
+        cloned.actor_optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        cloned.actor_optimizer.step()
+        with torch.no_grad():
+            f1 = cloned.critic_target(s, cloned.actor(s, deterministic=True))
+        deltas.append((f1 - f0).reshape(()))
+    delta = torch.stack(deltas)
+    rho = spearman_rank(scores.squeeze(-1), delta)
+    assert rho.item() > 0.6

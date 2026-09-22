@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import torch
 
@@ -106,6 +108,39 @@ class Buffer:
         self._put_row(self._truncated, truncated, i)
         self._ptr = (self._ptr + 1) % self._size
         self._curr_size = min(self._size, self._curr_size + 1)
+
+    def to_numpy_dict(self) -> dict:
+        """Export occupied rows. Order is storage order, not episode order."""
+        n = self._curr_size
+        if n == 0:
+            raise RuntimeError("Cannot export an empty buffer")
+
+        def cpu(t):
+            return t[:n].detach().cpu().numpy()
+
+        return {
+            "observations": cpu(self._observations),
+            "actions": cpu(self._actions),
+            "next_observations": cpu(self._next_observations),
+            "rewards": cpu(self._rewards),
+            "terminated": cpu(self._terminated),
+            "truncated": cpu(self._truncated),
+        }
+
+    def save_npz(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **self.to_numpy_dict())
+        return path
+
+    @classmethod
+    def load_npz(cls, path, *, train_device: str, buffer_device: str = "cpu"):
+        with np.load(path) as data:
+            missing = [k for k in TRANSITION_KEYS if k not in data.files]
+            if missing:
+                raise ValueError(f"npz missing {missing}: {path}")
+            dataset = {k: data[k] for k in TRANSITION_KEYS}
+        return cls.from_dataset(dataset, train_device=train_device, buffer_device=buffer_device)
 
     def sample(self, batch_size: int = 256):
         if self._curr_size == 0:

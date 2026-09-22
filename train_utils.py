@@ -44,6 +44,19 @@ def scalar(x):
     return x.detach() if torch.is_tensor(x) else x
 
 
+def resolve_retrain_updates(train_cfg, exploit_updates: int | None = None) -> int:
+    """Fresh-exploit update budget. Explicit `retrain_updates` wins when > 0."""
+    explicit = int(getattr(train_cfg, "retrain_updates", 0) or 0)
+    if explicit > 0:
+        return explicit
+    if exploit_updates is not None:
+        return int(exploit_updates)
+    offline = int(getattr(train_cfg, "offline_updates", 0) or 0)
+    frames = int(getattr(train_cfg, "online_frames", 0) or 0)
+    rev = max(int(getattr(train_cfg, "rev_utd_ratio", 1) or 1), 1)
+    return offline + frames // rev
+
+
 def add_prefix(infos: dict, prefix: str):
     """Prefix keys. Use trailing '/' (e.g. 'explore/') for nested wandb groups."""
     return {f"{prefix}{k}": v for k, v in infos.items()}

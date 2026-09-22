@@ -20,8 +20,6 @@ Scores are detached rewards for the explore agent only. A_ext is unchanged.
 
 from __future__ import annotations
 
-from typing import Any
-
 import torch
 
 from .rnd import RunningMeanStd
@@ -30,12 +28,6 @@ from train_utils import scalar
 
 def _col(x: torch.Tensor) -> torch.Tensor:
     return x.unsqueeze(-1) if x.ndim == 1 else x
-
-
-def _as_float(x: Any) -> float:
-    if torch.is_tensor(x):
-        return float(x.detach().item())
-    return float(x)
 
 
 @torch.no_grad()
@@ -98,6 +90,20 @@ def raw_influence(
         "train/ioe_pos_rate": scalar((score > 0).float().mean()),
     }
     return score, info
+
+
+def spearman_rank(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+    """Spearman ρ without scipy. x, y are flattened."""
+
+    def ranks(t: torch.Tensor) -> torch.Tensor:
+        return t.reshape(-1).argsort().argsort().float()
+
+    rx = ranks(x)
+    ry = ranks(y)
+    rx = rx - rx.mean()
+    ry = ry - ry.mean()
+    denom = (rx.norm() * ry.norm()).clamp(min=1e-8)
+    return (rx * ry).sum() / denom
 
 
 class InfluenceEstimator:

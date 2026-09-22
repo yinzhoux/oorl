@@ -132,3 +132,11 @@ SSH 恢复。IOE seed0 仍在 GPU0 / tmux `oorl-ioe-gpu0`，进程 36 min，无 
 - IOE GPU0：`316253/1e6`（32%），~93 it/s，ETA ~2 h。step 315950：`eval/score` **12443**（新高），`eval_explore` 6076。
 - 共享 pretrain GPU1：`309082/1e6`（31%），~257 it/s，ETA ~45 min。ckpt 目录仍空。
 - 4/6/7 不碰。
+
+## 2026-09-23  第 10 轮
+
+load 已落到 9.6/16/30，磁盘安静。ckpt 未齐，仍不加第三卡。
+
+- IOE GPU0：`424844/1e6`（42%），~92 it/s，ETA ~1 h 44 min。step 425250：`eval/score` **15288**，`eval_explore` 9333。
+- 共享 pretrain GPU1：`568545/1e6`（57%），~235 it/s，ETA ~31 min。ckpt 仍空。
+- 4/6/7 不碰。

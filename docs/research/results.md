@@ -6,7 +6,7 @@
 
 | 时间 | 任务 | 方法 | seed | GPU | wandb | 阶段 | `eval/score` | `eval_retrain/score` | 备注 |
 |------|------|------|------|-----|-------|------|--------------|----------------------|------|
-| 2026-09-23 01:03 | halfcheetah medium | IOE | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline ~47k/1e6 后变慢 | — | — | 全预算；约 5% 时掉到 2.3s/it，疑似机器 I/O |
+| 2026-09-23 01:03 | halfcheetah medium | IOE | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline 47513/1e6 @ 16.7 it/s | — | — | 从 ~100 it/s 掉下来；整机磁盘读很高，先不加第二份全预算 |
 | 2026-09-23 01:10 | halfcheetah medium | RND | 0 | 1 | — | 启动失败 | — | — | tyro 把 `--train.*` 绑到 `algo:iql-ooo`；已修，等待共享 ckpt 再重跑 |
 
 还没有可比较的终值。共享 offline ckpt 尚未写出。

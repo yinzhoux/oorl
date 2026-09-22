@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
-# One single-GPU OOO job. Bind the card with CUDA_VISIBLE_DEVICES.
+# Exactly one GPU per job. Refuses to start otherwise.
 set -euo pipefail
+
+if [[ -z "${CUDA_VISIBLE_DEVICES:-}" ]]; then
+  echo "refusing: set CUDA_VISIBLE_DEVICES to a single index (e.g. 3)" >&2
+  exit 1
+fi
+if [[ "$CUDA_VISIBLE_DEVICES" == *","* || "$CUDA_VISIBLE_DEVICES" == *":"* || "$CUDA_VISIBLE_DEVICES" == *" "* ]]; then
+  echo "refusing: one card only, got CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES" >&2
+  exit 1
+fi
+if [[ ! "$CUDA_VISIBLE_DEVICES" =~ ^[0-9]+$ ]]; then
+  echo "refusing: CUDA_VISIBLE_DEVICES must be a single integer, got $CUDA_VISIBLE_DEVICES" >&2
+  exit 1
+fi
 
 BONUS="ioe"
 SEED="0"

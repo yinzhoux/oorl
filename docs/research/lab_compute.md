@@ -1,13 +1,14 @@
-# 实验室算力（两台 8 卡 SSH）
+# 实验室算力（目前只用 5090）
 
-Cloud Agent 在 Cursor 托管机上，没有 GPU。训练在你的两台机器上跑：这边 SSH 过去起进程、看日志、收 `eval_retrain/score` 和 npz。
+Cloud Agent 在 Cursor 托管机上，没有 GPU。训练只在 `5090`（`xubotian@113.96.35.213:2223`，机器名 lightyear）上跑。
 
-| 机器 | 角色 |
-|------|------|
-| 8×3090 | 默认主战场。CUDA 稳，先冒烟，再并行 seed。 |
-| 8×5090 | 第二队列。先确认当前 PyTorch 能认卡，再跑 kitchen / 额外 seed。 |
+**硬规则**
 
-本仓库是单卡作业（`--world.train-device cuda`）。8 卡 = 最多 8 个独立 run，用 `CUDA_VISIBLE_DEVICES` 绑卡，**不要**做数据并行。
+- 每个训练进程只绑 **一张** 卡：`CUDA_VISIBLE_DEVICES=<k>`，`k` 必须是单个整数。
+- `scripts/launch_ooo_job.sh` 未绑卡、绑多张、或写成 `0,1` 会直接退出。
+- 只挑当时空闲的卡（显存低、利用率低）。别人占用的卡不碰。
+- 激活环境 / `import torch` 之前必须已经绑好这一张卡。这台共用机不设 `CUDA_VISIBLE_DEVICES` 会初始化全部 8 张 5090，容易把 SSH 拖死。
+- 不做数据并行，不一次拉满 8 卡。
 
 ---
 

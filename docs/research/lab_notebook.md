@@ -58,4 +58,6 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 
 ## 2026-09-22  算力
 
-用户有两台 8 卡 SSH（5090 / 3090）。本 Agent 已生成专用 ed25519（fingerprint `SHA256:ODOD8BRfVyqO4F/JXg0bopEq/3ZI+XMCUVxRWnrwYOM`）。等用户把公钥写入两台 `authorized_keys` 并回传 host/user/repo。单卡作业脚本：`scripts/launch_ooo_job.sh`。先 3090 冒烟，再并行 seed。
+只用 5090（`xubotian@113.96.35.213:2223`）。env 为 `source ~/zhoujianxun/env_set.sh oorl`。rbt149 校园网直连超时，已放弃。
+
+曾在未设 `CUDA_VISIBLE_DEVICES` 时 `import torch`，远程 SSH 随后超时。之后：**每作业只绑一张空闲卡**；启动脚本无单卡变量则拒绝运行。5090 恢复后再冒烟。

@@ -140,3 +140,11 @@ load 已落到 9.6/16/30，磁盘安静。ckpt 未齐，仍不加第三卡。
 - IOE GPU0：`424844/1e6`（42%），~92 it/s，ETA ~1 h 44 min。step 425250：`eval/score` **15288**，`eval_explore` 9333。
 - 共享 pretrain GPU1：`568545/1e6`（57%），~235 it/s，ETA ~31 min。ckpt 仍空。
 - 4/6/7 不碰。
+
+## 2026-09-23  第 11 轮
+
+共享 offline ckpt 已写出：`runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt`（13.3 MB，预训 1e6 / 99 min）。
+
+- IOE GPU0：`616595/1e6`（62%），~128 it/s。wandb step 539500：`eval/score` **15424**，`eval_explore` 8927。
+- RND GPU1：从该 ckpt **跳过 offline**，已在 online（wandb `jdpyvouc`），起步 ~106 it/s。
+- load 从尖峰回落。4/6/7 不碰。主指标仍要等两边的 `eval_retrain`。

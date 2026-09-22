@@ -46,6 +46,25 @@ def test_resolve_retrain_updates():
     assert resolve_retrain_updates(cfg) == 150
 
 
+def test_parse_tyro_bool_flags():
+    from config import OOOConfig, parse
+
+    cfg = parse(
+        OOOConfig,
+        [
+            "--config",
+            "configs/ooo/iql-ooo/mujoco_halfcheetah_medium-v0.yaml",
+            "--train.no-offline-bonus",
+            "--train.stop-after-offline",
+            "--train.seed",
+            "0",
+        ],
+    )
+    assert cfg.train.offline_bonus is False
+    assert cfg.train.stop_after_offline is True
+    assert cfg.train.seed == 0
+
+
 def test_set_seed_reproduces_torch():
     set_seed(7)
     a = torch.randn(4)

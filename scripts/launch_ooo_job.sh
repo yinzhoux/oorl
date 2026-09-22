@@ -89,11 +89,7 @@ if [[ "$PRETRAIN_ONLY" -eq 1 ]]; then
 else
   TAG="${STEM}_${BONUS}_seed${SEED}"
 fi
-if [[ "$OFFLINE_BONUS" == "0" ]]; then
-  OFFLINE_BONUS="False"
-elif [[ "$OFFLINE_BONUS" == "1" ]]; then
-  OFFLINE_BONUS="True"
-fi
+# tyro bools are --train.flag / --train.no-flag, not True/False values.
 mkdir -p runs/logs runs/buffers
 BUF="runs/buffers/${TAG}.npz"
 LOG="runs/logs/${TAG}.log"
@@ -138,11 +134,13 @@ fi
 if [[ -n "$LOAD_CKPT" ]]; then
   CMD+=(--train.load-offline-ckpt "$LOAD_CKPT")
 fi
-if [[ -n "$OFFLINE_BONUS" ]]; then
-  CMD+=(--train.offline-bonus "$OFFLINE_BONUS")
+if [[ "$OFFLINE_BONUS" == "0" || "$OFFLINE_BONUS" == "False" || "$OFFLINE_BONUS" == "false" ]]; then
+  CMD+=(--train.no-offline-bonus)
+elif [[ "$OFFLINE_BONUS" == "1" || "$OFFLINE_BONUS" == "True" || "$OFFLINE_BONUS" == "true" ]]; then
+  CMD+=(--train.offline-bonus)
 fi
 if [[ "$PRETRAIN_ONLY" -eq 1 ]]; then
-  CMD+=(--train.stop-after-offline True)
+  CMD+=(--train.stop-after-offline)
 fi
 if [[ "$BONUS" != "ioe" && ! -f "$BONUS_YAML" && "$PRETRAIN_ONLY" -ne 1 ]]; then
   if [[ ! -f "$BASE_YAML" || "$BONUS" != "rnd" ]]; then

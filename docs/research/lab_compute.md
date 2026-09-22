@@ -43,12 +43,17 @@ wandb login
 # 先下载要用的 Minari 数据集，避免 8 个进程同时抢
 ```
 
-回我时用这种格式：
+从你本机「机器」表里已经读到的（别名，不是公网地址）：
 
-```
-3090: user@host:port  repo=/abs/path  python=/abs/python  data=ready  wandb=ok
-5090: user@host:port  repo=/abs/path  python=/abs/python  data=ready  wandb=ok
-jump: 无 | user@jump:port
+| 别名 | 远程仓库 | env | 推断用户 |
+|------|----------|-----|----------|
+| `5090` | `~/zhoujianxun/repos/oorl` | `~/zhoujianxun/env_setup.sh` | `zhoujianxun` |
+| `rbt149` | `/home/cv/zjx/oorl` | `~/zjx/env_setup.sh` | `zjx` |
+
+Cloud Agent 不在你的 Mac 上，解析不了 `Host 5090` / `Host rbt149`。在**你的笔记本**上跑完把输出贴回来即可（不含私钥）：
+
+```bash
+for h in 5090 rbt149; do echo "==== $h ===="; ssh -G "$h" | egrep '^(user|hostname|port|proxyjump|proxycommand) '; done
 ```
 
 ---

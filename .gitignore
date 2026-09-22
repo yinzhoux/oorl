@@ -15,3 +15,6 @@ wandb
 # OGBench / Minari datasets
 .ogbench/
 .minari/
+
+# Cloned official baselines (local / server sync)
+external/

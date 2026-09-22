@@ -139,3 +139,16 @@ class InfluenceEstimator:
             info["train/ioe_bonus_mean"] = scalar(bonus.mean())
             info["train/ioe_score_var"] = scalar(self.score_rms.var)
         return bonus, info
+
+    def export_state(self) -> dict:
+        return {
+            "q_coef": float(self.q_coef),
+            "action_bandwidth": float(self.action_bandwidth),
+            "score_rms": self.score_rms.state_dict(),
+        }
+
+    def load_exported_state(self, state: dict) -> None:
+        self.q_coef = float(state.get("q_coef", self.q_coef))
+        self.action_bandwidth = float(state.get("action_bandwidth", self.action_bandwidth))
+        if "score_rms" in state:
+            self.score_rms.load_state_dict(state["score_rms"])

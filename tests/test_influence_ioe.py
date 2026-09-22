@@ -226,3 +226,34 @@ def test_ioe_correlates_with_finite_diff_delta_f():
     delta = torch.stack(deltas)
     rho = spearman_rank(scores.squeeze(-1), delta)
     assert rho.item() > 0.6
+
+
+def test_ooo_offline_ckpt_heads_roundtrip(tmp_path):
+    cfg = _tiny_ooo_cfg("ioe")
+    obs = np.zeros(4, dtype=np.float32)
+    act = np.zeros(2, dtype=np.float32)
+    src = ooo_iql.Agent(obs, act, cfg, device="cpu")
+    batch = {
+        "observations": torch.randn(8, 4),
+        "actions": torch.randn(8, 2).clamp(-0.9, 0.9),
+        "next_observations": torch.randn(8, 4),
+        "rewards": torch.zeros(8, 1),
+        "terminated": torch.zeros(8, 1),
+        "truncated": torch.zeros(8, 1),
+    }
+    src.update_exploit_only(batch, collect_info=False)
+    src.clone_exploit_to_explore()
+    path = tmp_path / "offline.pt"
+    written = src.save_offline_ckpt(path, meta={"seed": 3})
+    dst = ooo_iql.Agent(obs, act, cfg, device="cpu")
+    meta = dst.load_offline_ckpt(written, heads_only=True)
+    assert meta["seed"] == 3
+    assert dst.exploit_updates == src.exploit_updates
+    q = torch.randn(3, 4)
+    with torch.no_grad():
+        a_src = src.exploit.actor(q, deterministic=True)
+        a_dst = dst.exploit.actor(q, deterministic=True)
+        e_src = src.explore.actor(q, deterministic=True)
+        e_dst = dst.explore.actor(q, deterministic=True)
+    assert torch.allclose(a_src, a_dst, atol=1e-5)
+    assert torch.allclose(e_src, e_dst, atol=1e-5)

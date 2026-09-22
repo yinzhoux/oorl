@@ -53,6 +53,19 @@ class RunningMeanStd:
         self.var = m2 / tot_count
         self.count = tot_count
 
+    def state_dict(self) -> dict:
+        return {
+            "mean": self.mean.detach().cpu().clone(),
+            "var": self.var.detach().cpu().clone(),
+            "count": float(self.count),
+        }
+
+    def load_state_dict(self, state: dict) -> None:
+        device = self.mean.device
+        self.mean = state["mean"].to(device=device, dtype=torch.float32)
+        self.var = state["var"].to(device=device, dtype=torch.float32)
+        self.count = float(state["count"])
+
 
 class RNDNet(nn.Module):
     def __init__(
@@ -157,3 +170,19 @@ class RND(nn.Module):
                 "train/rnd_reward_var": scalar(self.reward_rms.var),
             }
         return reward.detach(), info
+
+    def export_state(self) -> dict:
+        return {
+            "predictor": self.predictor.state_dict(),
+            "target": self.target.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+            "obs_rms": self.obs_rms.state_dict(),
+            "reward_rms": self.reward_rms.state_dict(),
+        }
+
+    def load_exported_state(self, state: dict) -> None:
+        self.predictor.load_state_dict(state["predictor"])
+        self.target.load_state_dict(state["target"])
+        self.optimizer.load_state_dict(state["optimizer"])
+        self.obs_rms.load_state_dict(state["obs_rms"])
+        self.reward_rms.load_state_dict(state["reward_rms"])

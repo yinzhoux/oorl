@@ -13,6 +13,19 @@
 
 建议 `wandb.group`：`ooo-ioe`，run name 里写清 `bonus` 和 `seed`。启动脚本会传 `--train.seed`。
 
+共享 offline 初始化（加快对照，不改 \(\mathcal{A}_{\mathrm{ext}}\)）：
+
+```bash
+# 只训剥削头，拷到探索头，存 ckpt，退出
+CUDA_VISIBLE_DEVICES=1 ./scripts/launch_ooo_job.sh --pretrain-only --seed 0
+
+# 之后 IOE / RND 跳过 1e6 offline
+CUDA_VISIBLE_DEVICES=1 ./scripts/launch_ooo_job.sh --bonus rnd --seed 0 \
+  --load-offline-ckpt runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt
+```
+
+`eval_retrain` 仍从零重训；ckpt 只省采集前的 IQL 预热。
+
 ---
 
 ## A. 冒烟（先确认能跑）

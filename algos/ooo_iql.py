@@ -13,6 +13,7 @@ in main_offline2online2offline.py.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 import numpy as np
@@ -193,6 +194,55 @@ class Agent:
             infos.update(add_prefix(exploit_info, "exploit/"))
 
         return infos
+
+    def update_exploit_only(self, batch, update_actor: bool = True, collect_info: bool = True):
+        """Task-reward IQL on the exploit head only (shared offline init)."""
+        infos = {}
+        with self.time_stats.span("exploit"):
+            exploit_info = self.exploit.update(
+                batch, update_actor=update_actor, collect_info=collect_info
+            )
+        self.exploit_updates += 1
+        if collect_info:
+            infos.update(add_prefix(exploit_info, "exploit/"))
+        return infos
+
+    def clone_exploit_to_explore(self) -> None:
+        self.explore.load_state_dict(self.exploit.state_dict())
+
+    def save_offline_ckpt(self, path, meta: Optional[dict] = None) -> Path:
+        dest = Path(path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "format": "oorl-ooo-offline-v1",
+            "explore": self.explore.state_dict(),
+            "exploit": self.exploit.state_dict(),
+            "exploit_updates": int(self.exploit_updates),
+            "explore_bonus": self.explore_bonus,
+        }
+        if self.rnd is not None:
+            payload["rnd"] = self.rnd.export_state()
+        if self.ioe is not None:
+            payload["ioe"] = self.ioe.export_state()
+        if meta:
+            payload.update(meta)
+        torch.save(payload, dest)
+        return dest
+
+    def load_offline_ckpt(self, path, *, heads_only: bool = True) -> dict:
+        payload = torch.load(path, map_location=self.device, weights_only=False)
+        fmt = payload.get("format")
+        if fmt not in (None, "oorl-ooo-offline-v1"):
+            raise ValueError(f"unknown offline ckpt format {fmt!r}")
+        self.exploit.load_state_dict(payload["exploit"])
+        self.explore.load_state_dict(payload["explore"])
+        self.exploit_updates = int(payload.get("exploit_updates", 0))
+        if not heads_only:
+            if self.rnd is not None and payload.get("rnd") is not None:
+                self.rnd.load_exported_state(payload["rnd"])
+            if self.ioe is not None and payload.get("ioe") is not None:
+                self.ioe.load_exported_state(payload["ioe"])
+        return payload
 
     def get_rollout_policy(self, explore=True):
         if explore:

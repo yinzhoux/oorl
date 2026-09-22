@@ -16,26 +16,19 @@ WANDB_RE = re.compile(r"https://wandb\.ai/\S+")
 SCORE_RE = re.compile(r"(eval(?:_retrain|_explore)?/score)\s*[:=]\s*([-+0-9.eE]+)")
 
 
-def _chunks(text: str) -> list[str]:
-    return [c for c in text.replace("\r\n", "\n").split("\r") if c.strip()]
-
-
 def summarize(path: Path) -> dict:
-    raw = path.read_text(errors="replace")
-    chunks = _chunks(raw)
+    raw = path.read_text(errors="replace").replace("\r", "\n")
     last = {}
-    for chunk in chunks:
-        m = PROGRESS_RE.search(chunk)
-        if m:
-            last = {
-                "phase": m.group(1),
-                "pct": int(m.group(2)),
-                "step": int(m.group(3)),
-                "total": int(m.group(4)),
-                "elapsed": m.group(5),
-                "eta": m.group(6),
-                "it_s": m.group(7),
-            }
+    for m in PROGRESS_RE.finditer(raw):
+        last = {
+            "phase": m.group(1),
+            "pct": int(m.group(2)),
+            "step": int(m.group(3)),
+            "total": int(m.group(4)),
+            "elapsed": m.group(5),
+            "eta": m.group(6),
+            "it_s": m.group(7),
+        }
     urls = WANDB_RE.findall(raw)
     scores = SCORE_RE.findall(raw)
     return {

@@ -75,3 +75,14 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 5. 主指标还没到 `eval_retrain`；offline 约 2.7 h，全程大约十几个小时。
 
 没有终值之前不下 H2 结论。
+
+## 2026-09-23  第 4 轮
+
+用户：存 offline ckpt 加快实验；自己接着做。
+
+1. RND seed0 没起来：`algo:iql-ooo` 写在 `--train.*` 前面，tyro 把父级参数绑到子命令上。已改成优先走 `*_rnd.yaml`，子命令只放在父级参数后面。
+2. IOE seed0 在 ~47k / 1e6 时掉到 2.3 s/it，GPU0 利用率 0%。当时整机 `bi` 约 3e6 块/秒、有 swap，进程在 futex。先不杀、不加第二份全预算。
+3. 加了可复用 offline ckpt：`update_exploit_only` → 拷到 explore → `runs/ckpts/*.pt`。后续 IOE/RND 用 `--load-offline-ckpt` 直接进 online。`eval_retrain` 仍从零训，A_ext 不变。
+4. GPU4/6/7 仍被别人占着（GPU7 约 11526 MiB），不碰。
+
+下一步：I/O 缓和后在空闲卡跑 `--pretrain-only`；ckpt 出来再拉 RND / 多 seed。

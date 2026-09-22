@@ -90,4 +90,14 @@ cd ~/zhoujianxun/repos/oorl-ioe
 tmux new -d -s oorl-ioe-gpu0 './scripts/launch_ooo_job.sh --bonus ioe --seed 0'
 ```
 
-日志在 `runs/logs/`，`D_on` 在 `runs/buffers/`。主指标仍是 `eval_retrain/score`。
+日志在 `runs/logs/`，`D_on` 在 `runs/buffers/`，共享 offline 头在 `runs/ckpts/`。主指标仍是 `eval_retrain/score`。
+
+```bash
+# 先做一份可复用的 offline IQL（只要一张空闲卡）
+tmux new -d -s oorl-ioe-pretrain \
+  'export CUDA_VISIBLE_DEVICES=1; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_job.sh --pretrain-only --seed 0'
+
+# ckpt 齐了再上对照（跳过 1e6 offline）
+tmux new -d -s oorl-ioe-gpu1 \
+  'export CUDA_VISIBLE_DEVICES=1; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_job.sh --bonus rnd --seed 0 --load-offline-ckpt runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt'
+```

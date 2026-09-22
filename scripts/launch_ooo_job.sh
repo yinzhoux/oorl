@@ -22,6 +22,11 @@ OFFLINE_UPDATES="1000000"
 ONLINE_FRAMES="1000000"
 EVAL_FREQ="10000"
 WANDB_MODE="online"
+WANDB_SET=0
+PRETRAIN_ONLY=0
+LOAD_CKPT=""
+SAVE_CKPT=""
+OFFLINE_BONUS=""
 EXTRA=()
 
 usage() {
@@ -35,6 +40,10 @@ Usage: CUDA_VISIBLE_DEVICES=<k> ./scripts/launch_ooo_job.sh [options]
   --online-frames INT         default: 1000000
   --eval-freq INT             default: 10000
   --wandb-mode MODE           default: online
+  --pretrain-only             shared offline IQL init, save ckpt, exit
+  --load-offline-ckpt PATH    skip offline, start online from heads
+  --save-offline-ckpt PATH    write heads after offline (pretrain-only sets a default)
+  --offline-bonus 0|1         default 1; pretrain-only forces 0
   -- extra args passed through to main_offline2online2offline.py
 EOF
 }
@@ -47,7 +56,11 @@ while [[ $# -gt 0 ]]; do
     --offline-updates) OFFLINE_UPDATES="$2"; shift 2 ;;
     --online-frames) ONLINE_FRAMES="$2"; shift 2 ;;
     --eval-freq) EVAL_FREQ="$2"; shift 2 ;;
-    --wandb-mode) WANDB_MODE="$2"; shift 2 ;;
+    --wandb-mode) WANDB_MODE="$2"; WANDB_SET=1; shift 2 ;;
+    --pretrain-only) PRETRAIN_ONLY=1; shift ;;
+    --load-offline-ckpt) LOAD_CKPT="$2"; shift 2 ;;
+    --save-offline-ckpt) SAVE_CKPT="$2"; shift 2 ;;
+    --offline-bonus) OFFLINE_BONUS="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --) shift; EXTRA+=("$@"); break ;;
     *) EXTRA+=("$1"); shift ;;
@@ -64,24 +77,50 @@ export NUMEXPR_NUM_THREADS="${NUMEXPR_NUM_THREADS:-4}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 STEM="${TASK//\//_}"
-TAG="${STEM}_${BONUS}_seed${SEED}"
+if [[ "$PRETRAIN_ONLY" -eq 1 ]]; then
+  TAG="${STEM}_offline_seed${SEED}"
+  ONLINE_FRAMES="0"
+  OFFLINE_BONUS="${OFFLINE_BONUS:-0}"
+  if [[ "$WANDB_SET" -eq 0 ]]; then
+    WANDB_MODE="offline"
+  fi
+  mkdir -p runs/ckpts
+  SAVE_CKPT="${SAVE_CKPT:-runs/ckpts/${STEM}_offline_s${SEED}.pt}"
+else
+  TAG="${STEM}_${BONUS}_seed${SEED}"
+fi
+if [[ "$OFFLINE_BONUS" == "0" ]]; then
+  OFFLINE_BONUS="False"
+elif [[ "$OFFLINE_BONUS" == "1" ]]; then
+  OFFLINE_BONUS="True"
+fi
 mkdir -p runs/logs runs/buffers
 BUF="runs/buffers/${TAG}.npz"
 LOG="runs/logs/${TAG}.log"
 
-IOE_YAML="configs/ooo/iql-ooo/${STEM}_ioe.yaml"
-if [[ "$BONUS" == "ioe" && -f "$IOE_YAML" ]]; then
+BONUS_YAML="configs/ooo/iql-ooo/${STEM}_${BONUS}.yaml"
+BASE_YAML="configs/ooo/iql-ooo/${STEM}.yaml"
+if [[ "$PRETRAIN_ONLY" -eq 1 && -f "$BASE_YAML" ]]; then
   CMD=(
     python main_offline2online2offline.py
-    --config "$IOE_YAML"
+    --config "$BASE_YAML"
+  )
+elif [[ -f "$BONUS_YAML" ]]; then
+  CMD=(
+    python main_offline2online2offline.py
+    --config "$BONUS_YAML"
+  )
+elif [[ "$BONUS" == "ioe" && -f "configs/ooo/iql-ooo/${STEM}_ioe.yaml" ]]; then
+  CMD=(
+    python main_offline2online2offline.py
+    --config "configs/ooo/iql-ooo/${STEM}_ioe.yaml"
   )
 else
+  # Parent flags must come before algo:iql-ooo or tyro binds them to the subcommand.
   CMD=(
     python main_offline2online2offline.py
     --algo iql-ooo
     --task "$TASK"
-    algo:iql-ooo
-    --algo.explore-bonus "$BONUS"
   )
 fi
 CMD+=(
@@ -93,6 +132,23 @@ CMD+=(
   --wandb.group ooo-ioe
   --wandb.mode "$WANDB_MODE"
 )
+if [[ -n "$SAVE_CKPT" ]]; then
+  CMD+=(--train.save-offline-ckpt "$SAVE_CKPT")
+fi
+if [[ -n "$LOAD_CKPT" ]]; then
+  CMD+=(--train.load-offline-ckpt "$LOAD_CKPT")
+fi
+if [[ -n "$OFFLINE_BONUS" ]]; then
+  CMD+=(--train.offline-bonus "$OFFLINE_BONUS")
+fi
+if [[ "$PRETRAIN_ONLY" -eq 1 ]]; then
+  CMD+=(--train.stop-after-offline True)
+fi
+if [[ "$BONUS" != "ioe" && ! -f "$BONUS_YAML" && "$PRETRAIN_ONLY" -ne 1 ]]; then
+  if [[ ! -f "$BASE_YAML" || "$BONUS" != "rnd" ]]; then
+    CMD+=(algo:iql-ooo --algo.explore-bonus "$BONUS")
+  fi
+fi
 if [[ ${#EXTRA[@]} -gt 0 ]]; then
   CMD+=("${EXTRA[@]}")
 fi

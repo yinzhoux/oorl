@@ -15,6 +15,11 @@ from network_utils import clamp
 from networks import BackboneSharedStochasticActor, TwinCritic, ValueNet
 from train_utils import TimeStats, scalar
 
+
+def _raw_module(module: nn.Module) -> nn.Module:
+    """Unwrap torch.compile so checkpoints stay portable."""
+    return getattr(module, "_orig_mod", module)
+
 @dataclass
 class AlgoConfig:
     name: str = "iql"
@@ -220,6 +225,28 @@ class Agent:
             infos.update(actor_info)
 
         return infos
+
+    def state_dict(self) -> dict:
+        return {
+            "actor": _raw_module(self.actor).state_dict(),
+            "critic": _raw_module(self.critic).state_dict(),
+            "value": _raw_module(self.value).state_dict(),
+            "critic_target": _raw_module(self.critic_target).state_dict(),
+            "actor_optimizer": self.actor_optimizer.state_dict(),
+            "critic_optimizer": self.critic_optimizer.state_dict(),
+            "value_optimizer": self.value_optimizer.state_dict(),
+            "_critic_update": self._critic_update,
+        }
+
+    def load_state_dict(self, state: dict) -> None:
+        _raw_module(self.actor).load_state_dict(state["actor"])
+        _raw_module(self.critic).load_state_dict(state["critic"])
+        _raw_module(self.value).load_state_dict(state["value"])
+        _raw_module(self.critic_target).load_state_dict(state["critic_target"])
+        self.actor_optimizer.load_state_dict(state["actor_optimizer"])
+        self.critic_optimizer.load_state_dict(state["critic_optimizer"])
+        self.value_optimizer.load_state_dict(state["value_optimizer"])
+        self._critic_update = int(state.get("_critic_update", 0))
 
 
     def get_rollout_policy(self, explore=True):

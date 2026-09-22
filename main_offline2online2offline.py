@@ -67,37 +67,85 @@ def main():
         return out
 
     update_cnt = 0
+    ckpt_in = (cfg.train.load_offline_ckpt or "").strip()
+    ckpt_out = (cfg.train.save_offline_ckpt or "").strip()
+    loaded_offline = False
 
-    # ----- phase 0: offline pretrain (both heads on D_off) -----
-    pbar = tqdm.tqdm(range(cfg.train.offline_updates), desc="ooo offline pretrain")
-    for i in pbar:
-        infos = {}
-        update_cnt = i + 1
+    def write_offline_ckpt(reason: str):
+        if not ckpt_out:
+            return
+        written = agent.save_offline_ckpt(
+            ckpt_out,
+            meta={
+                "task": cfg.world.task_name,
+                "seed": int(cfg.train.seed),
+                "offline_bonus": bool(cfg.train.offline_bonus),
+                "reason": reason,
+            },
+        )
+        run.log(
+            data={"offline_ckpt/path": str(written), "offline_ckpt/exploit_updates": agent.exploit_updates},
+            step=max(update_cnt, 0),
+        )
 
-        with loop_stats.span("sample"):
-            batch = world.sample_offline(cfg.train.batch_size)
-        collect_info = update_cnt % cfg.train.log_freq == 0
-        with loop_stats.span("update"):
-            info = agent.update(batch, collect_info=collect_info)
-        if collect_info:
-            infos.update(info)
-            flush_times(infos)
-
-        if update_cnt % cfg.train.eval_freq == 0:
-            infos.update(run_dual_eval())
-            flush_times(infos)
-
-        if len(infos) != 0:
-            infos["phase"] = 0
-            infos["exploit_updates"] = agent.exploit_updates
-            run.log(data=as_log_dict(infos), step=update_cnt)
-
-    if cfg.train.offline_updates == 0 or cfg.train.offline_updates % cfg.train.eval_freq != 0:
+    # ----- phase 0: offline pretrain (both heads on D_off), or load a shared init -----
+    if ckpt_in:
+        meta = agent.load_offline_ckpt(ckpt_in, heads_only=True)
+        loaded_offline = True
+        update_cnt = int(agent.exploit_updates)
         infos = run_dual_eval()
         flush_times(infos)
         infos["phase"] = 0
         infos["exploit_updates"] = agent.exploit_updates
+        infos["offline_ckpt/loaded"] = 1
+        infos["offline_ckpt/src_updates"] = int(meta.get("exploit_updates", update_cnt))
         run.log(data=as_log_dict(infos), step=max(update_cnt, 0))
+    else:
+        pbar = tqdm.tqdm(range(cfg.train.offline_updates), desc="ooo offline pretrain")
+        for i in pbar:
+            infos = {}
+            update_cnt = i + 1
+
+            with loop_stats.span("sample"):
+                batch = world.sample_offline(cfg.train.batch_size)
+            collect_info = update_cnt % cfg.train.log_freq == 0
+            with loop_stats.span("update"):
+                if cfg.train.offline_bonus:
+                    info = agent.update(batch, collect_info=collect_info)
+                else:
+                    info = agent.update_exploit_only(batch, collect_info=collect_info)
+            if collect_info:
+                infos.update(info)
+                flush_times(infos)
+
+            if update_cnt % cfg.train.eval_freq == 0:
+                infos.update(run_dual_eval())
+                flush_times(infos)
+                if cfg.train.offline_ckpt_every and update_cnt % cfg.train.offline_ckpt_every == 0:
+                    write_offline_ckpt("periodic")
+
+            if len(infos) != 0:
+                infos["phase"] = 0
+                infos["exploit_updates"] = agent.exploit_updates
+                run.log(data=as_log_dict(infos), step=update_cnt)
+
+        if not cfg.train.offline_bonus:
+            agent.clone_exploit_to_explore()
+
+        if cfg.train.offline_updates == 0 or cfg.train.offline_updates % cfg.train.eval_freq != 0:
+            infos = run_dual_eval()
+            flush_times(infos)
+            infos["phase"] = 0
+            infos["exploit_updates"] = agent.exploit_updates
+            run.log(data=as_log_dict(infos), step=max(update_cnt, 0))
+
+        write_offline_ckpt("offline_end")
+
+    if cfg.train.stop_after_offline:
+        if ckpt_out and loaded_offline:
+            write_offline_ckpt("reload_copy")
+        run.finish()
+        return
 
     # ----- phase 1: online (explore π only interacts) -----
     # Buffer keeps raw obs; policy/eval see world.data_out (obs norm).

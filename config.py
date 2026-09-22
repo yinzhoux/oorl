@@ -87,6 +87,12 @@ class O2OTrainCfg:
     # H3 / reuse: dump raw D_on after online collection; reload in main_ooo_retrain.py
     save_online_buffer: str = ""
     online_buffer_path: str = ""
+    # Shared / resumable offline IQL init. Empty path disables.
+    save_offline_ckpt: str = ""
+    load_offline_ckpt: str = ""
+    offline_ckpt_every: int = 0  # 0 => save only at end of offline
+    offline_bonus: bool = True  # False: exploit-only pretrain, then copy to explore
+    stop_after_offline: bool = False
     # 0 => use exploit_updates (OOO main) or offline_updates + online_frames / rev_utd
     retrain_updates: int = 0
 

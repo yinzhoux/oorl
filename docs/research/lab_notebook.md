@@ -94,3 +94,15 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 `xubotian@113.96.35.213:2223` 连续三次 banner/连接超时（约 15s、20s、25s）。不再重试，避免在磁盘已经很高的时候把 SSH 打满。上一拍 IOE 还在 GPU0、约 47.5k/1e6；这一拍看不到新数字，也没有启动 `--pretrain-only`。
 
 新循环已是 20 min（`sub_bf787922-beb0-4a25-b4bc-6044508398bb`），提示按用户要求自跑实验。下一拍若 SSH 恢复且 I/O 正常，再在 1/2/3/5 上跑共享 offline ckpt。
+
+## 2026-09-23  第 6 轮
+
+SSH 恢复。IOE seed0 仍在 GPU0 / tmux `oorl-ioe-gpu0`，进程 36 min，无 traceback。
+
+- 进度：offline `136830/1000000`（14%），约 48 it/s，ETA ~5 h
+- wandb `an0zbgbt`：`_step=136750`，`phase=0`
+- **`eval/score`（剥削）= 6213.2**
+- **`eval_explore/score` = 2133.0**
+- 这是 D_off 预训中的平行头，还不是 `eval_retrain`
+
+整机仍不空：load 24.5，`bi` ~2.1e6 块/秒，wa 11%。GPU1/2/3/5 显存空，但磁盘没缓，**不开** `--pretrain-only`。4/6/7 仍被占。无 ckpt。

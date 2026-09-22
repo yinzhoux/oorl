@@ -86,3 +86,11 @@ I_\pi=w(s,a)\,(a-\mu)\cdot\nabla_a Q(s,\mu).
 4. GPU4/6/7 仍被别人占着（GPU7 约 11526 MiB），不碰。
 
 下一步：I/O 缓和后在空闲卡跑 `--pretrain-only`；ckpt 出来再拉 RND / 多 seed。
+
+## 2026-09-23  第 5 轮（迟到的旧 timer）
+
+旧 `loop-ooo-explore` 提示还写着“不要自己开全预算”，已被用户后来的指令覆盖。本拍只做巡检。
+
+`xubotian@113.96.35.213:2223` 连续三次 banner/连接超时（约 15s、20s、25s）。不再重试，避免在磁盘已经很高的时候把 SSH 打满。上一拍 IOE 还在 GPU0、约 47.5k/1e6；这一拍看不到新数字，也没有启动 `--pretrain-only`。
+
+新循环已是 20 min（`sub_bf787922-beb0-4a25-b4bc-6044508398bb`），提示按用户要求自跑实验。下一拍若 SSH 恢复且 I/O 正常，再在 1/2/3/5 上跑共享 offline ckpt。

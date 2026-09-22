@@ -9,4 +9,4 @@
 | 2026-09-23 01:03 | halfcheetah medium | IOE | 0 | 0 | [an0zbgbt](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/an0zbgbt) | offline 47513/1e6 @ 16.7 it/s | — | — | 从 ~100 it/s 掉下来；整机磁盘读很高，先不加第二份全预算 |
 | 2026-09-23 01:10 | halfcheetah medium | RND | 0 | 1 | — | 启动失败 | — | — | tyro 把 `--train.*` 绑到 `algo:iql-ooo`；已修，等待共享 ckpt 再重跑 |
 
-还没有可比较的终值。共享 offline ckpt 尚未写出。
+还没有可比较的终值。共享 offline ckpt 尚未写出。2026-09-23 01:18 起 5090 SSH 超时，本拍没有新指标。

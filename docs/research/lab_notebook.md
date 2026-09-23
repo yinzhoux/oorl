@@ -184,3 +184,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：online **66%**（最先结束 online），`eval/score` **15131**，探索 11936。
 - IOE from ckpt s1：online **46%**，`eval/score` **15453**，探索 10067。
 - 同 ckpt 对照里 IOE 剥削头高约 300，仍可能是噪声。无 `eval_retrain`。
+
+## 2026-09-23  第 16 轮
+
+磁盘安静，load ~15。RND 马上结束 online。不加第四卡。
+
+- IOE 全预算 s0：online **44%**，`eval/score` **15194**，探索 8703。
+- RND from ckpt：online **89%**，ETA ~19 min 进 retrain。`eval/score` **15370**，探索 **12849**。
+- IOE from ckpt s1：online **68%**，`eval/score` **15450**，探索 9231。
+- 同 ckpt 剥削头几乎持平（15450 vs 15370）。探索头 RND 明显更高，符合「不看探索者回报」的 H4。仍无 `eval_retrain`。

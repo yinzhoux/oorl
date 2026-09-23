@@ -11,9 +11,9 @@
 | 2026-09-23 03:42 | halfcheetah medium | RND from ckpt | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | **完成** | **15365** | **15420** | 第一份终值；探索头 11661；`D_on` 146M |
 | 2026-09-23 05:03 | halfcheetah medium | IOE from ckpt | 1 | 2 | [2hfz12w7](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/2hfz12w7) | **完成** | **15313** | **15396** | 同 ckpt 公平终值；探索头 11316；`D_on` 146M |
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M；第二对 RND 终值 |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 3% | — | — | 现成 oorl venv；~107 it/s；demo 回放 407/358 |
-| 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | retrain 66% | **15521** | **15077*** | 探索头 12117；`*` 中间值；`D_on` 146M |
-| 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | retrain 57% | **15400** | **3956*** | 探索头 11765；`*` 早期低谷；`D_on` 146M |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 14% | — | — | 现成 oorl venv；~108 it/s；尚未 online |
+| 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | retrain 79% | **15521** | **15077*** | 探索头 12117；`*` 中间值；`D_on` 146M |
+| 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | retrain 70% | **15400** | **3956*** | 探索头 11765；`*` 早期低谷；`D_on` 146M |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -22,6 +22,6 @@
 | RND | 0 | **15420** |
 | IOE | 1 | **15396** |
 
-差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对 RND s1 终值 **15548**；IOE s2 / RND s2 重训约 66% / 57%。全预算 IOE s0 终值 **15529**，offline 也加了 bonus，不能直接比。
+差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对 RND s1 终值 **15548**；IOE s2 / RND s2 重训约 79% / 70%。全预算 IOE s0 终值 **15529**，offline 也加了 bonus，不能直接比。
 
 kitchen mixed：不新建环境，现成 `oorl` venv 直接跑。demo 回放 live return 407/358（不是 0）。IOE s0 已在 GPU0 起训，wandb `fvtxwkpx`。

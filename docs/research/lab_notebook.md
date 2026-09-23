@@ -457,3 +457,12 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - IOE s2：retrain **66%**，ETA ~44 min。
 - RND s2：retrain **57%**，ETA ~61 min。
 - 活着的 run 仍无 `wandb-summary.json`。RND s1 终值 15548。公平对照仍是 15420 vs 15396。
+
+## 2026-09-23  第 44 轮
+
+三份都健康。不加卡。kitchen 还在 offline，online return 还看不到。
+
+- kitchen IOE s0 `fvtxwkpx`：offline **14%**（142k），~108 it/s，ETA ~2.2 h 进 online。无 traceback。eval 仍只上 wandb。
+- IOE s2：retrain **79%**，ETA ~33 min。
+- RND s2：retrain **70%**，ETA ~44 min。
+- 公平终值未变。4/6/7 不碰。load ~16–18。

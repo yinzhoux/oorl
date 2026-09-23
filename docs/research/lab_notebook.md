@@ -664,3 +664,11 @@ timer 提示还是旧作业，以重采为准。load ~15，不加卡。无 trace
 - IOE `dkugp8mf` online **9%**（89k，ETA ~2.7 h）。Q 119–194，**0 NaN**。IOE 500 点全有限，`nonfinite_rate=0`，bonus 最后 0.079。eval **725/763/637/398/561/769/770/424/539**。探索 eval 最后 **547**。rollout **137/202 非 0**（max 1026）。
 - RND `ty3cd6c9` online **9%**（92k，ETA ~3.0 h）。Q 128–199，**0 NaN**。eval **698/827/142/713/821/691/654/738/779/901**。142 后面立刻回到 713，不是崩。rollout **150/211 非 0**（max 1043）。
 - `obs_clip` 把 kitchen online 从「上线即 NaN」修成能跑。最新剥削 eval RND 更高（901 vs 539），样本还太少，等 `eval_retrain`。
+
+## 2026-09-23  第 66 轮
+
+两份健康。load ~15。GPU4/5 现在都有别人的进程，2/3 空着也不加卡。4/6/7 不碰。无 traceback。
+
+- IOE `dkugp8mf` online **18%**（180k，ETA ~2.8 h）。Q 112–194，**0 NaN**。IOE `nonfinite_rate=0`，bonus 最后 0.085。eval 19 次全非 0，最新 **828**，最高 828。探索 eval 最后 492。rollout **308/400 非 0**（max 1078）。
+- RND `ty3cd6c9` online **18%**（182k，ETA ~2.7 h）。Q 121–199，**0 NaN**。eval 19 次全非 0，最新 **792**，最高 912。探索 eval 最后 510。rollout **330/408 非 0**（max 1043）。
+- 近 10 次剥削 eval：IOE 大约 523–828，RND 442–912。还不能下 H2。等 online 结束进重训。

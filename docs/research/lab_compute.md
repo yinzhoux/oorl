@@ -106,6 +106,13 @@ tmux new -d -s oorl-ioe-h3-gpu0 \
   'export CUDA_VISIBLE_DEVICES=0; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_retrain.sh --buffer runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz --retrain-updates 2000000'
 ```
 
-kitchen mixed 的 yaml 已齐。**5090 上不装包、不新建 venv、不改共用 `oorl` 环境。** 误建过的 `~/zhoujianxun/repos/oorl-ioe/.ext/kitchen-venv` 已删。`scripts/setup_kitchen_ext.sh` 在 hostname=`lightyear` 上会直接拒绝。
+kitchen mixed **用现成 `oorl` venv 跑**，不要再新建 venv。共用环境里补了 `gymnasium-robotics==1.4.2`（mujoco 仍是 3.11）。数据集在 `~/.minari/datasets/D4RL/kitchen/mixed-v2`。起训：
 
-kitchen 的 live replay 只能在本机或其他非共享机器上跑。online return 一直为 0 的代码侧原因：`recover_environment()` 丢掉 Minari kwargs 后，`FrankaKitchen-v1` 退回稀疏 one-shot。`world.py` 现在会强制 `remove_task_when_completed=False` 并用 `kitchen.py` 按目标重算持续奖励。
+```bash
+export CUDA_VISIBLE_DEVICES=0
+source ~/zhoujianxun/env_set.sh oorl
+cd ~/zhoujianxun/repos/oorl-ioe
+./scripts/launch_ooo_job.sh --bonus ioe --task D4RL/kitchen/mixed-v2 --seed 0
+```
+
+`scripts/setup_kitchen_ext.sh` 在 lightyear 上仍会拒绝。误建过的 `.ext/kitchen-venv` 已删。

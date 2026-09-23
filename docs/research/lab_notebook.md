@@ -428,3 +428,13 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 上一轮我在 `~/zhoujianxun/repos/oorl-ioe/.ext/kitchen-venv` 建了一个隔离 venv（mujoco 3.2.3 + gymnasium-robotics，约 271M）。**没有**改共用 `~/zhoujianxun/repos/oorl/.venv`（site-packages 时间仍是 9 月 15 日，`gymnasium_robotics` 仍缺失，mujoco 仍是 3.11）。也没有往 `~/.minari` 下 kitchen 数据。
 
 已经 `rm -rf ~/zhoujianxun/repos/oorl-ioe/.ext`。`setup_kitchen_ext.sh` 在 hostname=`lightyear` 上会拒绝执行。以后 kitchen 诊断只在本机做，5090 只跑已经批准的训练作业。
+
+## 2026-09-23  第 41 轮
+
+用户说对了：不要新建环境，现成 `oorl` venv 直接跑。
+
+- 共用 venv 只补了缺的 `gymnasium-robotics==1.4.2` 和 `pettingzoo`，**mujoco 仍是 3.11.0**，没有新 venv。
+- 本机下了 mixed-v2（152M）rsync 到 `~/.minari/datasets/D4RL/kitchen/mixed-v2`（5090 访问不了 HuggingFace）。
+- `diagnose_kitchen_reward.py` 回放 2 条 demo：存储回报 154 / 358，live 407 / 358，**不是 0**。历史 online 恒 0 就是 kwargs 丢掉后的稀疏默认，不是 3.11 物理把完成球打没。
+- 已在 GPU0 用现成环境起 kitchen mixed IOE seed 0：tmux `oorl-ioe-kitchen-gpu0`，wandb `fvtxwkpx`，offline ~100 it/s。
+- RND s1 `s8snek4a` 终值出来了：`eval_retrain/score` **15548**（在线 15406）。第二对还差 IOE s2。

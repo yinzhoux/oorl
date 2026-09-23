@@ -18,8 +18,8 @@
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **retrain 1%** | **812** | **0*** | online 已完成。101 次 eval 全非 0（max **1106**，近 10 次均值 886）。`D_on` 457M，**0/1e6 动作 NaN**。重训刚起步，第一点 0 是从零 IQL |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **retrain 6%** | **728** | **1073*** | online 已完成。101 次 eval 全非 0（max 1060，近 10 次均值 847）。`D_on` 457M，**0/1e6 动作 NaN**。重训 13 点：306, 0, 0, 505… **1073** |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **retrain 4%** | **812** | **786*** | 8 点：`0, 0, 389, 139, 502, 0, 878, **786**`。重训 Q 有限（~180）。`D_on` 457M，0 NaN |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **retrain 10%** | **728** | **1094*** | 20 点，近 10 次均值 **900**，最高 **1094**。重训 Q 有限（~186）。`D_on` 457M，0 NaN |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -47,5 +47,7 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - 两份 buffer 都是 1e6 × 59 / 9，**动作 0 NaN**（旧脏 RND 从第 5116 步起 994884/1e6 行坏掉）。观测有限，奖励在 \([0,4]\)。
 - 探索者回合回报（不是主指标）：RND **665 ± 259**（2120/2223 非 0，max 1250）；IOE **645 ± 268**（2095/2223 非 0，max 1298）。接近，支持 H4。
 - 在线剥削头终窗：IOE 最后 **812**（101 次全非 0，max **1106**，近 10 次均值 886）；RND 最后 **728**（max 1060，近 10 次均值 847）。领先来回倒过，不当终值。
-- RND 重训 6% 已经不是脏 run 那种连着 0：13 点 `306, 0, 0, 505, 494, 411, 782, 816, 822, 858, 780, 931, **1073**`。中间两个 0 是从零 IQL 早期抖动。IOE 刚进重训，第一点 0，还要比。
-- 主指标仍等两份 `eval_retrain` 跑完。现在不能下 kitchen 上的 H2。
+- 重训 Q 两边都有限（IOE `train/q1`~180，RND ~186），和脏 run「重训 Q 500/500 NaN」相反。
+- RND 重训 10% / 20 点：`306, 0, 0, 505 … 931, 1073, 832, 903, 758, 805, 789, 1030, **1094**`。近 10 次均值 **900**。早期两个 0 之后再也没塌。
+- IOE 重训 4% / 8 点：`0, 0, 389, 139, 502, 0, 878, **786**`。第 8 点 786，和 RND 同期第 8 点 816 接近；后面还要爬。
+- 主指标仍等两份 `eval_retrain` 跑完（大约还要 2.5 h）。现在不能下 kitchen 上的 H2。

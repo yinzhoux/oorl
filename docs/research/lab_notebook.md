@@ -392,3 +392,31 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - IOE s2：retrain **16%**，`eval_retrain/score` **15077**（从 13842 爬回）
 - RND s2：刚进 retrain **4%**，中间 `eval_retrain/score` **3956**（极早期低谷）。在线 `eval/score` **15400**。`D_on` 已写出 `rnd_seed2.npz`。
 - 第二对仍无终值。公平终值未变。
+
+## 2026-09-23  第 39 轮
+
+用户点名 kitchen mixed，并说以前 online 阶段 return 一直是 0。先修这个，不当成已经能跑的难任务。
+
+**0 的代码原因（已修）**
+
+1. `world.py` 原来 `dataset.recover_environment()` / `recover_environment(eval_env=True)` 不传 kwargs。Gymnasium-Robotics `FrankaKitchen-v1` 默认 `remove_task_when_completed=True`（one-shot +1，做不完就是 0）和 `terminate_on_tasks_completed=True`，horizon 280。Minari mixed-v2 记录的是相反的：`remove_task_when_completed=False`、`terminate_on_tasks_completed=False`、horizon **450**、任务 `microwave / kettle / bottom burner / light switch`。
+2. gymnasium 1.x 的 `EnvSpec.from_json` 很容易把这些 kwargs 丢掉，live env 静默退回默认稀疏奖励；offline 仍然用数据集里存的持续奖励（百级）。online / eval 看起来就像“一直 0”。
+3. `KitchenEnv.compute_reward` 只扫 `self.tasks_to_complete`。旧版 reset 写错变量名（Farama #166）会让后几局任务集合空掉，奖励也是 0。
+
+**这次改动**
+
+- 新模块 `kitchen.py`：按数据集强制恢复 kwargs，并用 achieved_goal / 59 维 qpos 重算持续 +n，不依赖 env 内部的 `tasks_to_complete`。
+- `world.py` 的 minari 加载路径会把这些 kwargs splat 进 `recover_environment`，再包一层 persistent wrap，然后才 flatten。
+- `scripts/diagnose_kitchen_reward.py`：先看数据集存储回报，再 replay 对比 live / sparse / 重算。
+- `scripts/setup_kitchen_ext.sh`：在 `.ext/kitchen-venv` 装 `gymnasium-robotics` + `mujoco==3.2.3`，不碰共用 oorl venv。
+
+**还不能起 kitchen 训练**
+
+5090 共用 venv：有 minari 0.5.3、**mujoco 3.11.0**、没有 `gymnasium-robotics`，本地也没有 kitchen 数据集。3.11 可能让 0.3-norm 完成球永远进不去——这是第二失败模式，kwargs 修好了 replay 仍可能是 0。隔离栈上的 diagnose 还没跑。4/6/7 不碰，也不往共用 venv pip。
+
+**halfcheetah 对照**（load ~13，磁盘安静，不加卡）
+
+- RND s1 `s8snek4a`：retrain **70%**
+- IOE s2 `sbdvhm2z`：retrain **31%**
+- RND s2 `q1f83zf6`：retrain **20%**
+- 活着的三个 run 还没把 `wandb-summary.json` 写出来；公平终值仍是 15420 vs 15396。

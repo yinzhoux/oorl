@@ -1,0 +1,191 @@
+"""Minari FrankaKitchen reward and recover-environment helpers.
+
+Gymnasium-Robotics ``FrankaKitchen-v1`` defaults to a one-shot sparse bonus
+(``remove_task_when_completed=True``): reward is the number of tasks that
+*newly* enter the 0.3-norm ball on that step, then those tasks are dropped.
+A policy that never finishes a subtask therefore scores **0 every episode**.
+
+Minari D4RL kitchen datasets were collected with
+
+    remove_task_when_completed=False
+    terminate_on_tasks_completed=False
+
+so each step rewards how many listed goals are *currently* met (0–4). Episode
+returns land in the hundreds, matching the numbers in ``docs/benchmark.md``.
+
+``dataset.recover_environment()`` is supposed to replay the stored EnvSpec,
+but gymnasium 1.x ``EnvSpec.from_json`` plus a missing
+``gymnasium-robotics`` pin often drops those kwargs. The live env then silently
+falls back to the sparse defaults, while offline training still uses the
+stored persistent rewards. Online / eval return sticks at 0.
+
+This module:
+
+1. Restores the documented Minari kwargs (including the per-dataset task list).
+2. Recomputes the persistent reward from goals / qpos so we do not depend on
+   ``KitchenEnv.tasks_to_complete`` (Farama-Foundation/Gymnasium-Robotics#166).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable, Mapping, Sequence
+
+import numpy as np
+
+BONUS_THRESH = 0.3
+
+# Full-qpos indices from gymnasium_robotics.envs.franka_kitchen.kitchen_env
+OBS_ELEMENT_INDICES: dict[str, np.ndarray] = {
+    "bottom burner": np.array([11, 12]),
+    "top burner": np.array([15, 16]),
+    "light switch": np.array([17, 18]),
+    "slide cabinet": np.array([19]),
+    "hinge cabinet": np.array([20, 21]),
+    "microwave": np.array([22]),
+    "kettle": np.array([23, 24, 25, 26, 27, 28, 29]),
+}
+
+OBS_ELEMENT_GOALS: dict[str, np.ndarray] = {
+    "bottom burner": np.array([-0.88, -0.01]),
+    "top burner": np.array([-0.92, -0.01]),
+    "light switch": np.array([-0.69, -0.05]),
+    "slide cabinet": np.array([0.37]),
+    "hinge cabinet": np.array([0.0, 1.45]),
+    "microwave": np.array([-0.75]),
+    "kettle": np.array([-0.23, 0.75, 1.62, 0.99, 0.0, 0.0, -0.06]),
+}
+
+# D4RL paper / Minari kitchen index (complete + partial).
+KITCHEN_D4RL_EVAL_TASKS: tuple[str, ...] = (
+    "microwave",
+    "kettle",
+    "light switch",
+    "slide cabinet",
+)
+
+# Recorded Minari env_spec.kwargs["tasks_to_complete"]. mixed-v2 is not the
+# paper eval set: it substitutes bottom burner for slide cabinet.
+KITCHEN_TASKS: dict[str, tuple[str, ...]] = {
+    "D4RL/kitchen/mixed-v2": (
+        "microwave",
+        "kettle",
+        "bottom burner",
+        "light switch",
+    ),
+    "D4RL/kitchen/complete-v2": KITCHEN_D4RL_EVAL_TASKS,
+    "D4RL/kitchen/partial-v2": KITCHEN_D4RL_EVAL_TASKS,
+}
+
+# Recovered env TimeLimit. mixed/partial store 450; complete stores 280.
+# FrankaKitchen-v1 default is 280 — another silent drop if EnvSpec is lost.
+KITCHEN_HORIZON: dict[str, int] = {
+    "D4RL/kitchen/mixed-v2": 450,
+    "D4RL/kitchen/partial-v2": 450,
+    "D4RL/kitchen/complete-v2": 280,
+}
+
+# Flattened 59-d observation: 9 robot qpos + 9 robot qvel + object qpos/qvel.
+# object qpos starts at index 18, which is full-qpos index 9, so
+# full_qpos[k] (k >= 9) sits at flat_obs[k + 9].
+_FLAT_QPOS_OFFSET = 9
+
+
+def kitchen_tasks(task_name: str) -> tuple[str, ...]:
+    if task_name in KITCHEN_TASKS:
+        return KITCHEN_TASKS[task_name]
+    if "kitchen" in task_name.lower():
+        return KITCHEN_D4RL_EVAL_TASKS
+    raise ValueError(f"not a kitchen task: {task_name}")
+
+
+def is_kitchen_task(task_name: str) -> bool:
+    return "kitchen" in task_name.lower()
+
+
+def kitchen_recover_kwargs(task_name: str) -> dict[str, Any]:
+    """kwargs for ``dataset.recover_environment`` / ``gym.make``.
+
+    Empty for non-kitchen tasks so callers can splat unconditionally.
+    """
+    if not is_kitchen_task(task_name):
+        return {}
+    tasks = kitchen_tasks(task_name)
+    out: dict[str, Any] = {
+        "remove_task_when_completed": False,
+        "terminate_on_tasks_completed": False,
+        "tasks_to_complete": list(tasks),
+    }
+    horizon = KITCHEN_HORIZON.get(task_name)
+    if horizon is not None:
+        out["max_episode_steps"] = horizon
+    return out
+
+
+def kitchen_goal_from_flat(obs, task: str) -> np.ndarray:
+    idx = OBS_ELEMENT_INDICES[task]
+    arr = np.asarray(obs, dtype=np.float64)
+    return arr[..., idx + _FLAT_QPOS_OFFSET]
+
+
+def kitchen_persistent_n(
+    obs,
+    tasks: Sequence[str] | None = None,
+    *,
+    thresh: float = BONUS_THRESH,
+) -> float:
+    """How many listed kitchen goals are currently inside ``thresh``."""
+    if isinstance(obs, Mapping) and "achieved_goal" in obs and "desired_goal" in obs:
+        achieved: Mapping[str, Any] = obs["achieved_goal"]
+        desired: Mapping[str, Any] = obs["desired_goal"]
+        names: Iterable[str] = tasks if tasks is not None else desired.keys()
+        n = 0
+        for name in names:
+            if name not in achieved or name not in desired:
+                continue
+            distance = np.linalg.norm(
+                np.asarray(achieved[name], dtype=np.float64)
+                - np.asarray(desired[name], dtype=np.float64)
+            )
+            if distance < thresh:
+                n += 1
+        return float(n)
+
+    if isinstance(obs, Mapping) and "observation" in obs:
+        return kitchen_persistent_n(obs["observation"], tasks, thresh=thresh)
+
+    if tasks is None:
+        tasks = KITCHEN_D4RL_EVAL_TASKS
+    n = 0
+    for name in tasks:
+        distance = np.linalg.norm(
+            kitchen_goal_from_flat(obs, name) - OBS_ELEMENT_GOALS[name]
+        )
+        if distance < thresh:
+            n += 1
+    return float(n)
+
+
+def wrap_kitchen_persistent_reward(env, tasks: Sequence[str] | None = None):
+    """Replace the live env reward with persistent +n. gymnasium only; no MuJoCo."""
+    import gymnasium
+
+    class _KitchenPersistentReward(gymnasium.Wrapper):
+        def __init__(self, inner, task_names):
+            super().__init__(inner)
+            self._tasks = list(task_names) if task_names is not None else None
+
+        def step(self, action):
+            obs, reward, terminated, truncated, info = self.env.step(action)
+            persistent = kitchen_persistent_n(obs, self._tasks)
+            info = {} if info is None else dict(info)
+            info["kitchen/sparse_env_reward"] = float(reward)
+            info["kitchen/persistent_n"] = persistent
+            return obs, persistent, terminated, truncated, info
+
+    return _KitchenPersistentReward(env, tasks)
+
+
+def maybe_wrap_kitchen_env(env, task_name: str):
+    if not is_kitchen_task(task_name):
+        return env
+    return wrap_kitchen_persistent_reward(env, kitchen_tasks(task_name))

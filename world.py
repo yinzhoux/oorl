@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import inspect
 
 import numpy as np
 import torch
@@ -365,10 +366,21 @@ def _load(suite: str, task_name: str, dataset_dir: str):
 
     if suite == "minari":
         import minari
-        dataset = minari.load_dataset(task_name, download=True)
-        env = dataset.recover_environment()
-        eval_env = dataset.recover_environment(eval_env=True)
+        from kitchen import kitchen_recover_kwargs, maybe_wrap_kitchen_env
 
+        dataset = minari.load_dataset(task_name, download=True)
+        extra = kitchen_recover_kwargs(task_name)
+        recover = dataset.recover_environment
+        params = inspect.signature(recover).parameters
+        has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+        if extra and has_var_kw:
+            env = recover(**extra)
+            eval_env = recover(eval_env=True, **extra)
+        else:
+            env = recover()
+            eval_env = recover(eval_env=True)
+        env = maybe_wrap_kitchen_env(env, task_name)
+        eval_env = maybe_wrap_kitchen_env(eval_env, task_name)
         env = _maybe_flatten_obs_env(env)
         eval_env = _maybe_flatten_obs_env(eval_env)
         return env, eval_env, _minari_to_transitions(dataset)

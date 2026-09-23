@@ -2,7 +2,7 @@
 
 Fill `eval/score`. OGBench = success rate. Minari = episode return (sum of env rewards). Horizon is the official env `max_episode_steps`.
 
-Kitchen numbers in this table are that **raw return** (often tens–hundreds, up to \(4\times 280=1120\)), not D4RL's 0–4 subtask count or 0–100 normalized score. Minari `FrankaKitchen-v1` uses `remove_task_when_completed=False`: each step rewards how many of the 4 goals are currently met.
+Kitchen numbers in this table are that **raw return** (often tens–hundreds, up to \(4\times\) horizon), not D4RL's 0–4 subtask count or 0–100 normalized score. Minari `FrankaKitchen-v1` must be recovered with `remove_task_when_completed=False`: each step rewards how many of the recorded 4 goals are currently met. mixed-v2 horizon is 450 (max 1800); complete-v2 is 280 (max 1120). If those kwargs are dropped, live return is a sparse 0–4 and looks like “always 0”.
 
 Task names and rewards: [environment.md](environment.md).
 

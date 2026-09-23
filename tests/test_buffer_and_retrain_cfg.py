@@ -108,6 +108,39 @@ def test_launch_ooo_retrain_refuses_without_gpu_or_buffer():
     assert "--buffer" in no_buf.stderr
 
 
+def test_analyze_ooo_buffers_tiny_npz(tmp_path):
+    import json
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "analyze_ooo_buffers.py"
+    rng = np.random.default_rng(0)
+    for name, shift in [("a.npz", 0.0), ("b.npz", 2.0)]:
+        n = 80
+        np.savez_compressed(
+            tmp_path / name,
+            observations=rng.normal(shift, 1.0, size=(n, 3)).astype(np.float32),
+            actions=rng.normal(shift, 0.5, size=(n, 2)).astype(np.float32),
+            next_observations=rng.normal(shift, 1.0, size=(n, 3)).astype(np.float32),
+            rewards=np.full((n, 1), shift, dtype=np.float32),
+            terminated=np.zeros((n, 1), dtype=np.float32),
+            truncated=(np.arange(n) % 10 == 9).astype(np.float32).reshape(n, 1),
+        )
+    out = tmp_path / "cmp.json"
+    proc = subprocess.run(
+        ["python3", str(script), str(tmp_path / "a.npz"), str(tmp_path / "b.npz"), "--json", str(out)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "a.npz" in proc.stdout
+    payload = json.loads(out.read_text())
+    assert len(payload["summaries"]) == 2
+    pair = payload["pairs"][0]
+    assert pair["obs_mmd2"] > 0.0
+    assert pair["act_mean_l2"] > 0.5
+
+
 def test_kitchen_rnd_yaml_parses():
     from config import OOOConfig, parse
 

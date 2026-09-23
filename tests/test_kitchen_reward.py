@@ -1,0 +1,190 @@
+"""Kitchen persistent-reward helpers. No Minari / MuJoCo required."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from kitchen import (
+    BONUS_THRESH,
+    KITCHEN_D4RL_EVAL_TASKS,
+    OBS_ELEMENT_GOALS,
+    OBS_ELEMENT_INDICES,
+    kitchen_persistent_n,
+    kitchen_recover_kwargs,
+    kitchen_tasks,
+    wrap_kitchen_persistent_reward,
+)
+
+
+def _flat_obs_with_goals(met: dict[str, bool]) -> np.ndarray:
+    obs = np.zeros(59, dtype=np.float64)
+    for name, goal in OBS_ELEMENT_GOALS.items():
+        idx = OBS_ELEMENT_INDICES[name] + 9
+        obs[idx] = goal if met.get(name, False) else goal + 10.0
+    return obs
+
+
+def test_recover_kwargs_mixed_forces_persistent_reward():
+    kw = kitchen_recover_kwargs("D4RL/kitchen/mixed-v2")
+    assert kw["remove_task_when_completed"] is False
+    assert kw["terminate_on_tasks_completed"] is False
+    assert kw["max_episode_steps"] == 450
+    assert kw["tasks_to_complete"] == [
+        "microwave",
+        "kettle",
+        "bottom burner",
+        "light switch",
+    ]
+
+
+def test_recover_kwargs_complete_uses_d4rl_eval_tasks():
+    kw = kitchen_recover_kwargs("D4RL/kitchen/complete-v2")
+    assert tuple(kw["tasks_to_complete"]) == KITCHEN_D4RL_EVAL_TASKS
+    assert kw["max_episode_steps"] == 280
+
+
+def test_recover_kwargs_non_kitchen_empty():
+    assert kitchen_recover_kwargs("mujoco/halfcheetah/medium-v0") == {}
+
+
+def test_persistent_n_from_flat_obs():
+    none = _flat_obs_with_goals({})
+    assert kitchen_persistent_n(none, kitchen_tasks("D4RL/kitchen/mixed-v2")) == 0.0
+    two = _flat_obs_with_goals({"microwave": True, "kettle": True})
+    assert kitchen_persistent_n(two, kitchen_tasks("D4RL/kitchen/mixed-v2")) == 2.0
+    # slide cabinet is not a mixed-v2 target
+    slide = _flat_obs_with_goals({"slide cabinet": True})
+    assert kitchen_persistent_n(slide, kitchen_tasks("D4RL/kitchen/mixed-v2")) == 0.0
+    assert kitchen_persistent_n(slide, KITCHEN_D4RL_EVAL_TASKS) == 1.0
+
+
+def test_persistent_n_from_goal_dict():
+    obs = {
+        "observation": np.zeros(59, dtype=np.float64),
+        "achieved_goal": {
+            "microwave": OBS_ELEMENT_GOALS["microwave"],
+            "kettle": OBS_ELEMENT_GOALS["kettle"] + 5.0,
+        },
+        "desired_goal": {
+            "microwave": OBS_ELEMENT_GOALS["microwave"],
+            "kettle": OBS_ELEMENT_GOALS["kettle"],
+        },
+    }
+    assert kitchen_persistent_n(obs) == 1.0
+    just_missed = {
+        "achieved_goal": {"microwave": OBS_ELEMENT_GOALS["microwave"] + BONUS_THRESH},
+        "desired_goal": {"microwave": OBS_ELEMENT_GOALS["microwave"]},
+    }
+    assert kitchen_persistent_n(just_missed) == 0.0
+
+
+def test_wrapper_replaces_sparse_zero():
+    import gymnasium
+    from gymnasium import spaces
+
+    class SparseKitchen(gymnasium.Env):
+        metadata = {"render_modes": []}
+
+        def __init__(self):
+            self.action_space = spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
+            self.observation_space = spaces.Dict(
+                {
+                    "observation": spaces.Box(-np.inf, np.inf, shape=(59,), dtype=np.float64),
+                    "achieved_goal": spaces.Dict(
+                        {"microwave": spaces.Box(-np.inf, np.inf, shape=(1,), dtype=np.float64)}
+                    ),
+                    "desired_goal": spaces.Dict(
+                        {"microwave": spaces.Box(-np.inf, np.inf, shape=(1,), dtype=np.float64)}
+                    ),
+                }
+            )
+
+        def reset(self, *, seed=None, options=None):
+            return self._obs(), {}
+
+        def step(self, action):
+            return self._obs(), 0.0, False, True, {"tasks_to_complete": []}
+
+        def _obs(self):
+            return {
+                "observation": _flat_obs_with_goals({"microwave": True}),
+                "achieved_goal": {"microwave": OBS_ELEMENT_GOALS["microwave"].copy()},
+                "desired_goal": {"microwave": OBS_ELEMENT_GOALS["microwave"].copy()},
+            }
+
+    env = wrap_kitchen_persistent_reward(SparseKitchen(), ["microwave"])
+    _, reward, _, _, info = env.step(env.action_space.sample())
+    assert reward == 1.0
+    assert info["kitchen/sparse_env_reward"] == 0.0
+    assert info["kitchen/persistent_n"] == 1.0
+    env.close()
+
+
+def test_diagnose_script_help():
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "diagnose_kitchen_reward.py"
+    proc = subprocess.run(["python3", str(script), "--help"], check=True, capture_output=True, text=True)
+    assert "kitchen" in proc.stdout.lower()
+
+
+def test_world_minari_load_passes_kitchen_kwargs(monkeypatch):
+    """``world._load`` must splat kitchen kwargs into recover_environment."""
+    import world as world_mod
+
+    seen = []
+
+    class FakeDataset:
+        def recover_environment(self, eval_env=False, **kwargs):
+            import gymnasium
+            from gymnasium import spaces
+
+            seen.append((eval_env, kwargs))
+
+            class Dummy(gymnasium.Env):
+                metadata = {"render_modes": []}
+
+                def __init__(self):
+                    self.observation_space = spaces.Box(-np.inf, np.inf, shape=(59,), dtype=np.float32)
+                    self.action_space = spaces.Box(-1.0, 1.0, shape=(9,), dtype=np.float32)
+
+                def reset(self, *a, **k):
+                    return np.zeros(59, dtype=np.float32), {}
+
+                def step(self, action):
+                    return np.zeros(59, dtype=np.float32), 0.0, False, True, {}
+
+            return Dummy()
+
+        def iterate_episodes(self):
+            return []
+
+    class FakeMinari:
+        @staticmethod
+        def load_dataset(name, download=True):
+            assert name == "D4RL/kitchen/mixed-v2"
+            return FakeDataset()
+
+    monkeypatch.setattr(world_mod, "_minari_to_transitions", lambda dataset: {
+        "observations": np.zeros((1, 59), dtype=np.float32),
+        "actions": np.zeros((1, 9), dtype=np.float32),
+        "next_observations": np.zeros((1, 59), dtype=np.float32),
+        "rewards": np.zeros((1,), dtype=np.float32),
+        "terminated": np.zeros((1,), dtype=np.float32),
+        "truncated": np.ones((1,), dtype=np.float32),
+    })
+
+    import sys
+    monkeypatch.setitem(sys.modules, "minari", FakeMinari)
+
+    env, eval_env, raw = world_mod._load("minari", "D4RL/kitchen/mixed-v2", "./.ogbench")
+    assert len(seen) == 2
+    for _, kwargs in seen:
+        assert kwargs["remove_task_when_completed"] is False
+        assert kwargs["terminate_on_tasks_completed"] is False
+        assert kwargs["tasks_to_complete"][2] == "bottom burner"
+        assert kwargs["max_episode_steps"] == 450
+    assert raw["observations"].shape[-1] == 59
+    env.close()
+    eval_env.close()

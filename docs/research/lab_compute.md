@@ -106,4 +106,12 @@ tmux new -d -s oorl-ioe-h3-gpu0 \
   'export CUDA_VISIBLE_DEVICES=0; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_retrain.sh --buffer runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz --retrain-updates 2000000'
 ```
 
-kitchen mixed 的 yaml 已齐（`D4RL_kitchen_mixed-v2.yaml` / `_ioe.yaml` / `_rnd.yaml`），但 5090 的 `oorl` venv **没有** `gymnasium-robotics`，Minari 本地也没有 kitchen 数据集。不要往共用 venv 里乱装。kitchen 预训先卡住。
+kitchen mixed 的 yaml 已齐（`D4RL_kitchen_mixed-v2.yaml` / `_ioe.yaml` / `_rnd.yaml`）。**不要**往共用 `oorl` venv 里装 `gymnasium-robotics` 或降级 `mujoco`（共用环境是 mujoco 3.11，kitchen 数据按 ~3.2.x 生成）。隔离栈：
+
+```bash
+cd ~/zhoujianxun/repos/oorl-ioe
+./scripts/setup_kitchen_ext.sh          # .ext/kitchen-venv，无 torch，不碰共用 venv
+.ext/kitchen-venv/bin/python scripts/diagnose_kitchen_reward.py --episodes 5
+```
+
+`diagnose` 的 live replay 回报必须和数据集存储回报同一量级（百级，不是恒 0）才能把 kitchen 当 IOE/RND 任务。online return 一直为 0 的代码侧原因：`recover_environment()` 丢掉 Minari kwargs 后，`FrankaKitchen-v1` 退回稀疏 one-shot。`world.py` 现在会强制 `remove_task_when_completed=False` 并用 `kitchen.py` 按目标重算持续奖励。

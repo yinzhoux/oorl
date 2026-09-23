@@ -145,7 +145,7 @@ Stored as gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). 
 - **MuJoCo:** dense locomotion on Gymnasium `*-v5`. Eval is raw return. Qualities: `medium` / `expert` / `simple` .
 - **PointMaze / AntMaze:** sparse maze. AntMaze data is play/diverse, not eval-expert. Training uses `rewards - 1`; eval still uses the original env return.
 - **Adroit:** dense DAPG-style hand tasks. Narrow support on `human` / `cloned`.
-- **Kitchen:** Minari eval is episode return. Each step gives \(+n\) for \(n\) subtasks currently in goal (`remove_task_when_completed=False`); horizon 280, so complete can land in the hundreds. D4RL papers instead count 0–4 completions (normalized \(\times 25\)).
+- **Kitchen:** Minari eval is episode return. Each step gives \(+n\) for \(n\) recovered goals currently in the 0.3 ball (`remove_task_when_completed=False`). Horizon is the recovered TimeLimit (280 complete, 450 mixed/partial). D4RL papers instead count 0–4 completions (normalized \(\times 25\)). Live env must be recovered with those kwargs plus the persistent-reward wrap in `kitchen.py`; otherwise online return is identically 0. See the Kitchen task details below.
 
 ### Name list
 
@@ -241,8 +241,15 @@ Stored as gymnasium `terminated` / `truncated` (bootstrap is `1 - terminated`). 
 <details>
 <summary>Kitchen — task / reward</summary>
 
-**Task:** Franka. Eval: microwave + kettle + light switch + slide cabinet. `complete`: all 4 in order. `partial`: 4 appear in sequence among other tasks. `mixed`: never all 4 in sequence.
+**Task:** Franka. Recovered Minari `env_spec` (what this repo uses):
 
-**Reward (Minari / this repo):** Persistent. Each step: number of the 4 eval subtasks currently in goal (0–4). Episode always runs 280 steps. Return \(\approx \sum_t n_t\), typical “good” scores in the **hundreds**, max 1120. **Not** D4RL one-shot \(+1\) per newly completed subtask (paper 0–4 / 0–100).
+- `complete-v2` / `partial-v2`: microwave + kettle + light switch + slide cabinet, horizon 280 / 450
+- `mixed-v2`: microwave + kettle + **bottom burner** + light switch, horizon **450** (not the D4RL-paper eval set, which swaps in slide cabinet)
+
+`world.py` now **forces** those kwargs on `recover_environment()`. Gymnasium-Robotics `FrankaKitchen-v1` defaults are the opposite (`remove_task_when_completed=True`, horizon 280, all 7 objects). If the stored EnvSpec is dropped — gymnasium 1.x `EnvSpec.from_json`, or a `gym.make("FrankaKitchen-v1")` fallback — the live env becomes one-shot sparse and online/eval return sticks at 0 while the dataset rewards stay in the hundreds.
+
+**Reward (Minari / this repo):** Persistent. Each step: how many of the recovered 4 goals are currently inside the 0.3-norm ball. `KitchenPersistentReward` recomputes this from `achieved_goal` / qpos so we do not depend on `KitchenEnv.tasks_to_complete` (Farama #166). Typical “good” scores are in the **hundreds**; max is \(4\times\) horizon (1120 at 280, 1800 at 450). **Not** D4RL one-shot \(+1\) per newly completed subtask (paper 0–4 / 0–100).
+
+A second, separate failure mode: shared-venv `mujoco 3.11` vs the ~3.2.x stack the datasets were generated with can push object qpos outside the 0.3 ball even when the demo actions are replayed. Diagnose with `scripts/diagnose_kitchen_reward.py` before treating kitchen as an IOE/RND task.
 
 </details>

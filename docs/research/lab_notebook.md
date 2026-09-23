@@ -285,3 +285,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND s1：online **22%**，早期 `eval/score` 14080（还在爬）。
 - 新作业：IOE s2 from 同一份 ckpt，GPU2，wandb `sbdvhm2z`，已进 online（~97 it/s）。4/6/7 不碰。
 - H2 在 halfcheetah medium 的 n=1 上不成立。下一步靠第二对 seed，以及之后是否换更缺高优势动作的任务。
+
+## 2026-09-23  第 27 轮
+
+间隔短。三份都健康，磁盘安静。不加第四卡。
+
+- IOE 全预算 s0：retrain **86%**，中间 `eval_retrain/score` **15422**。ETA ~22 min 出第三条终值。
+- RND s1：online **28%**，`eval/score` **15364**（已回到终值量级）。
+- IOE s2：online **4%**，`eval/score` **15292**。
+- 公平终值仍是 RND 15420 vs IOE 15396。

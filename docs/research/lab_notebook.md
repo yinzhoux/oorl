@@ -202,3 +202,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：online **95%**，ETA ~8 min 进 retrain。`eval/score` **15307**，探索 11145。
 - IOE from ckpt s1：online **73%**，`eval/score` **15351**，探索 10484。
 - 三份剥削头现在都在 15300–15400，噪声范围内持平。仍无 `eval_retrain`。buffer 目录空。
+
+## 2026-09-23  第 18 轮
+
+磁盘安静，load ~13。RND 已进入最终重训。不加第四卡。
+
+- IOE 全预算 s0：online **66%**，`eval/score` **15422**，探索 10805。
+- RND from ckpt：online 完成；`eval/score` **15309**，探索 11035。`ooo final retrain` **14%**（282k/2e6，~228 it/s，ETA ~2h05）。**中间** `eval_retrain/score` **11050**（从零 IQL，不能当下结论）。`D_on` 已写出 `runs/buffers/mujoco_halfcheetah_medium-v0_rnd_seed0.npz`（146M）。
+- IOE from ckpt s1：online **89%**，ETA ~20 min 进 retrain。`eval/score` **15473**，探索 10634。
+- 同 ckpt 在线剥削仍重叠。第一份主指标曲线出现，但还在爬升。

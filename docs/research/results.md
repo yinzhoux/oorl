@@ -20,6 +20,8 @@
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
 | 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **完成** | **834** | **819** | 200 点。近 10 次 **950** / 近 20 次 **998**，最高 **1209**。最后三点 934, 910, **819** 是回落。`D_on` 457M，0 NaN |
 | 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **完成** | **874** | **877** | 200 点。近 10 次 **997** / 近 20 次 **983**，最高 **1272**。最后两点 895, **877** 是回落。`D_on` 457M，0 NaN |
+| 2026-09-24 06:01 | kitchen mixed | IOE from ckpt | 2 | 0 | [3de4ppuu](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/3de4ppuu) | **online 1%** | **600** | — | 第二对。同一 ckpt，`obs_clip=10`。已过 5116。Q~176，IOE `nonfinite_rate=0`，bonus 非 0。加载 eval 600 / 探索 220 |
+| 2026-09-24 06:01 | kitchen mixed | RND from ckpt | 1 | 1 | [n0lqs61o](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n0lqs61o) | **online 1%** | **713** | — | 第二对。同一 ckpt。已过 5116。Q~177。加载 eval 713 / 探索 190 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -59,4 +61,5 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - 重训 Q 两边都有限（IOE 最后 `train/q1`~163，RND ~171），和脏 run「重训 Q 500/500 NaN」相反。
 - **RND 终值**：最后一点 **877**（200/200）。近 10 次 **997**，近 20 次 **983**，最高 **1272**。最后 15 点里多数仍在 1000–1080，末尾 895 / 877 是回落。
 - **IOE 终值**：最后一点 **819**（200/200）。近 10 次 **950**，近 20 次 **998**，最高 **1209**。最后 15 点里也有 1092 / 1087，末尾 934 / 910 / 819 是回落。
-- 按最后一点 RND 高 58；按近 20 次 IOE 高 15。都小于厨房评估噪声。这一对 seed **不支持 H2**。要第二对 seed 才能看是不是稳定打平。
+- 按最后一点 RND 高 58；按近 20 次 IOE 高 15。都小于厨房评估噪声。第一对 seed **不支持 H2**。
+- 已从同一 ckpt 开第二对：IOE s2 `3de4ppuu` / RND s1 `n0lqs61o`，GPU0/1。上线约 7k 步（已过旧崩点 5116），Q 有限，加载 eval 非 0。buffer 写成 `*_seed2.npz` / `*_rnd_seed1.npz`，不会覆盖第一对。

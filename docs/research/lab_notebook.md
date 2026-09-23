@@ -817,3 +817,11 @@ RND 已写出 \(D_{\mathrm{on}}\) 并进重训；IOE 也刚写完、刚起步。
 - IOE `dkugp8mf`：**完成**。`eval_retrain` 200 点，最后一点 **819**，近 10 次 **950**，近 20 次 **998**，最高 **1209**。`train/q1` 最后 163，0 NaN。在线剥削头 834，探索头 640。
 - \(D_{\mathrm{on}}\) 两边都干净（0/1e6 动作 NaN）。对照成立。
 - 按最后一点：RND 877 vs IOE 819。按近 20 次：983 vs 998。厨房单点波动 ~200，差在噪声里。**H2 这一对不成立**。H4 成立。n=1，先不铺第二对。
+
+## 2026-09-24  第 85 轮
+
+第一对已齐。load 掉到 12，GPU0/1 空，从同一份 kitchen ckpt 起了第二对（不铺半人马，不碰 4/6/7，不建环境）。
+
+- GPU0 IOE s2 `3de4ppuu`：tmux `oorl-ioe-kitchen-ioe-s2`，`--no-offline-bonus`，buffer `ioe_seed2.npz`。online **1%**（7k，~82 it/s）。已过 5116。Q 170–198，**0 NaN**。`nonfinite_rate=0`，bonus 非 0。加载 eval **600** / 探索 220。
+- GPU1 RND s1 `n0lqs61o`：tmux `oorl-ioe-kitchen-rnd-s1`，buffer `rnd_seed1.npz`。online **1%**（7k，~90 it/s）。已过 5116。Q 172–197，**0 NaN**。加载 eval **713** / 探索 190。
+- 无 traceback。load 起来到 ~18，不再加卡。第一对终值不变。

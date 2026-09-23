@@ -601,3 +601,12 @@ load 一度到 21，不加卡。三份都在 online。
 - IOE from scratch **63%**。
 - 公平 IOE **46%**，bonus=0。
 - 尚未重训。无 traceback。
+
+## 2026-09-23  第 59 轮
+
+三份健康。load ~12，不加卡。
+
+- RND **87%**，ETA ~23 min 进重训。
+- IOE from scratch **74%**。
+- 公平 IOE **55%**，bonus=0。
+- 还没有 `D_on` npz。无 traceback。

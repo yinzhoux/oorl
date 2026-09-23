@@ -67,11 +67,15 @@ def raw_influence(
 
     weight, adv, q_sa = _awr_weight(exploit, observations, actions)
     mu, q_grad = _action_q_grad(exploit, observations)
+    mu = torch.nan_to_num(mu, nan=0.0, posinf=0.0, neginf=0.0)
     q_grad = torch.nan_to_num(q_grad, nan=0.0, posinf=0.0, neginf=0.0)
     weight = torch.nan_to_num(weight, nan=0.0, posinf=100.0, neginf=0.0)
+    adv = torch.nan_to_num(adv, nan=0.0, posinf=0.0, neginf=0.0)
+    q_sa = torch.nan_to_num(q_sa, nan=0.0, posinf=0.0, neginf=0.0)
 
     pull = ((actions - mu) * q_grad).sum(dim=-1, keepdim=True)
-    i_pi = weight * pull
+    pull = torch.nan_to_num(pull, nan=0.0, posinf=0.0, neginf=0.0)
+    i_pi = torch.nan_to_num(weight * pull, nan=0.0, posinf=0.0, neginf=0.0)
 
     with torch.no_grad():
         target = rewards + exploit.cfg.gamma * (1.0 - terminated) * exploit.value(next_observations)
@@ -79,10 +83,9 @@ def raw_influence(
         action_mse = (actions - mu).pow(2).mean(dim=-1, keepdim=True)
         bw = max(float(action_bandwidth), 1e-6)
         kernel = torch.exp(-action_mse / (2.0 * bw * bw))
-        i_q = td.abs() * kernel
+        i_q = torch.nan_to_num(td.abs() * kernel, nan=0.0, posinf=0.0, neginf=0.0)
 
-    score = i_pi + float(q_coef) * i_q
-    score = torch.nan_to_num(score, nan=0.0, posinf=0.0, neginf=0.0)
+    score = torch.nan_to_num(i_pi + float(q_coef) * i_q, nan=0.0, posinf=0.0, neginf=0.0)
     info = {
         "train/ioe_raw_mean": scalar(score.mean()),
         "train/ioe_pi_mean": scalar(i_pi.mean()),

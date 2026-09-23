@@ -554,3 +554,14 @@ load 一度到 21，不加卡。三份都在 online。
 - 公平 IOE `mw46td1c`：84 局里 1 条 404，**干净 ckpt 上 7 分钟也 NaN**。不是 from-scratch 独有。NaN bonus 会污染探索头。
 - 改了 `influence.py`：\(\nabla_a Q\) / \(w\) / score 非有限则置 0，RMS 只吃有限值。单测 27 过。只 rsync 了这个文件。停掉 GPU2 旧作业，重起 `fncvei39`（同一 ckpt，seed 1）。from-scratch 和 RND 没动。
 - load 回到 ~12。4/6/7 不碰。
+
+## 2026-09-23  第 54 轮
+
+三份都活着。load ~12，不加卡。
+
+- RND online **34%**：窗口 **3/500 非 0**。加载后 34 次 eval 仍 0。
+- IOE from scratch online **24%**：窗口 **13/500 非 0**，诊断仍 NaN。
+- 公平 IOE `fncvei39` online **8%**：1/177 非 0（407）。加载 eval **732**。sanitizer 生效：`bonus=0`、`nonfinite_rate=0`、`intrinsic=0`，不再往探索头灌 NaN。`ioe_pi_mean` 仍显示 NaN，是 \(0\times\infty\) 写进诊断，bonus 已经是 0。等于这份公平 IOE 现在没有探索加成。
+- 又把 `mu/pull/i_π/i_q` 也做了 `nan_to_num`，rsync 了；**没重启** 正在跑的三份。
+- 加载后 eval 掉 0 在 RND 和 IOE 上都有，不是 NaN 独有。可能是 50/50 混合零回报 \(D_{\mathrm{on}}\) 把剥削头拉崩，也可能 10 条 eval 命中太稀。等 `eval_retrain`。
+- 4/6/7 不碰。

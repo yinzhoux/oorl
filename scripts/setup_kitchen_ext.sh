@@ -6,6 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EXT="$ROOT/.ext/kitchen-venv"
 
+# Do not create or mutate environments on the shared 5090 box.
+if [[ "$(hostname -s 2>/dev/null || hostname)" == "lightyear" && "${FORCE_KITCHEN_EXT:-}" != "1" ]]; then
+  echo "refusing: will not create a venv on lightyear/5090" >&2
+  echo "run this on a personal machine, or set FORCE_KITCHEN_EXT=1 if you really mean it" >&2
+  exit 1
+fi
+
 pick_python() {
   if [[ -n "${PYTHON:-}" ]]; then
     echo "$PYTHON"
@@ -48,7 +55,7 @@ fi
 "$EXT/bin/python" -m pip install \
   "numpy" \
   "gymnasium" \
-  "minari>=0.5.1" \
+  "minari[hf]>=0.5.1" \
   "mujoco==3.2.3" \
   "gymnasium-robotics"
 

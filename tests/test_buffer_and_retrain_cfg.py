@@ -141,6 +141,14 @@ def test_analyze_ooo_buffers_tiny_npz(tmp_path):
     assert pair["act_mean_l2"] > 0.5
 
 
+def test_setup_kitchen_ext_refuses_lightyear():
+    from pathlib import Path
+
+    text = Path("scripts/setup_kitchen_ext.sh").read_text()
+    assert "lightyear" in text
+    assert "FORCE_KITCHEN_EXT" in text
+
+
 def test_kitchen_rnd_yaml_parses():
     from config import OOOConfig, parse
 

@@ -420,3 +420,11 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - IOE s2 `sbdvhm2z`：retrain **31%**
 - RND s2 `q1f83zf6`：retrain **20%**
 - 活着的三个 run 还没把 `wandb-summary.json` 写出来；公平终值仍是 15420 vs 15396。
+
+## 2026-09-23  第 40 轮
+
+用户明确：**不要在 5090 上随便改环境。**
+
+上一轮我在 `~/zhoujianxun/repos/oorl-ioe/.ext/kitchen-venv` 建了一个隔离 venv（mujoco 3.2.3 + gymnasium-robotics，约 271M）。**没有**改共用 `~/zhoujianxun/repos/oorl/.venv`（site-packages 时间仍是 9 月 15 日，`gymnasium_robotics` 仍缺失，mujoco 仍是 3.11）。也没有往 `~/.minari` 下 kitchen 数据。
+
+已经 `rm -rf ~/zhoujianxun/repos/oorl-ioe/.ext`。`setup_kitchen_ext.sh` 在 hostname=`lightyear` 上会拒绝执行。以后 kitchen 诊断只在本机做，5090 只跑已经批准的训练作业。

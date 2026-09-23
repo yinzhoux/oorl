@@ -21,6 +21,6 @@
 | RND | 0 | **15420** |
 | IOE | 1 | **15396** |
 
-差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对（RND s1 / IOE s2）和第三颗 RND s2 在最终重训（约 70% / 31% / 20%）。全预算 IOE s0 终值 **15529**，但 offline 阶段也加了 IOE bonus，不能跟上面两行直接比。
+差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对（RND s1 / IOE s2）和第三颗 RND s2 在最终重训（约 74% / 35% / 24%）。全预算 IOE s0 终值 **15529**，但 offline 阶段也加了 IOE bonus，不能跟上面两行直接比。
 
-kitchen mixed 还不能当 IOE/RND 任务：历史 online return 恒 0 是环境恢复问题，不是探索方法问题。`recover_environment()` 一旦丢掉 Minari kwargs，`FrankaKitchen-v1` 退回稀疏 one-shot（没做完子任务就每步 0）。代码已强制 `remove_task_when_completed=False` 并用 `kitchen.py` 按目标重算持续奖励。5090 共用 venv 仍缺 `gymnasium-robotics`，且 mujoco 是 **3.11**（数据约 3.2.x）。未做隔离栈上的 replay 验证之前不起 kitchen 训练。
+kitchen mixed 还不能当 IOE/RND 任务：历史 online return 恒 0 是环境恢复问题。代码已强制 persistent kwargs。**5090 上不再装包、不新建 venv。** 误建的 `oorl-ioe/.ext/kitchen-venv` 已删；共用 `oorl` venv 未改。kitchen 验证只在本机做。

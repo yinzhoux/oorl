@@ -77,7 +77,7 @@ python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/m
 python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
   --algo.explore-bonus ioe --wandb.group ooo-ioe
 
-# kitchen — only after diagnose replay shows live return matching stored rewards
+# kitchen — diagnose on a personal machine, never create a venv on 5090
 python scripts/diagnose_kitchen_reward.py --task D4RL/kitchen/mixed-v2 --episodes 5
 python main_offline2online2offline.py --algo iql-ooo --task D4RL/kitchen/mixed-v2 \
   --algo.explore-bonus ioe --wandb.group ooo-ioe

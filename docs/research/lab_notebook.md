@@ -728,3 +728,11 @@ timer 提示还是旧作业，以重采为准。load ~15，不加卡。无 trace
 - IOE `dkugp8mf` online **78%**（785k，ETA ~47 min）。Q **0 NaN**。`nonfinite_rate=0`，bonus 最后 0.080。eval 79 次全非 0，最新 **811**，最高 1049。近 10 次均值 ~913。探索 eval 最后 634。rollout 窗口 **461/500 非 0**（max 1087）。
 - RND `ty3cd6c9` online **81%**（810k）。日志 2.7 it/s 是卡在 eval。Q **0 NaN**。eval 82 次全非 0，最新 **846**，最高 **1031**。近 10 次均值 ~857。探索 eval 最后 850。rollout 窗口 **469/500 非 0**（max 1115）。
 - 近窗 IOE 更高（913 vs 857）。RND 大概半小时进重训。等 `D_on` 和早期 `eval_retrain`。
+
+## 2026-09-24  第 74 轮
+
+两份健康。load **21**，不加卡。4/6/7 不碰。无 traceback。还没有新 `D_on`。
+
+- IOE `dkugp8mf` online **87%**（866k，ETA ~30 min）。Q **0 NaN**。`nonfinite_rate=0`，bonus 最后 0.022。eval 87 次全非 0，最新 **898**，最高 **1106**。近 10 次均值 ~958。探索 eval 最后 815。rollout 窗口 **461/500 非 0**（max 1087）。
+- RND `ty3cd6c9` online **90%**（900k，ETA ~21 min）。Q **0 NaN**。eval 91 次全非 0，最新 **952**，最高 1060。近 10 次均值 ~897。探索 eval 最后 505。rollout 窗口 **471/500 非 0**（max 1250）。
+- 近窗 IOE 更高（958 vs 897）。下一轮应该能看到 RND 写 `D_on` 并进重训。

@@ -448,3 +448,12 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - RND s2 `q1f83zf6`：retrain **54%**，ETA ~68 min。
 - RND s1 已结束 **15548**。公平终值仍是 15420 vs 15396。
 - GPU1 空着。4/6/7 不碰。load ~14。
+
+## 2026-09-23  第 43 轮
+
+三份都活着。不加卡，不建环境。kitchen 还在 offline，看不到 online return。
+
+- kitchen IOE s0：offline **3%**（32k），~107 it/s，无 traceback。
+- IOE s2：retrain **66%**，ETA ~44 min。
+- RND s2：retrain **57%**，ETA ~61 min。
+- 活着的 run 仍无 `wandb-summary.json`。RND s1 终值 15548。公平对照仍是 15420 vs 15396。

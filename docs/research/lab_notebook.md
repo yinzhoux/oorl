@@ -265,3 +265,13 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：retrain **92%**（1.84M，ETA ~12 min）。`eval_retrain/score` **15567**（平台期）。
 - IOE from ckpt s1：retrain **65%**（1.30M）。`eval_retrain/score` **15069**（从 55% 的 15433 又回落）。
 - 同约 65%：IOE 15069 vs RND 当时 15418。IOE s1 波动比 RND 大。仍等终值，不下 H2。
+
+## 2026-09-23  第 25 轮
+
+第一份主指标终值出来。磁盘安静，load ~13。GPU1 空出后只加了一张卡的 RND s1。
+
+- **RND s0 from ckpt 终值**：`eval_retrain/score` **15420**（wandb `jdpyvouc`，state finished，retrain_step 2e6）。在线 `eval/score` 15365。
+- IOE from ckpt s1：retrain **84%**，`eval_retrain/score` **15364**（接近 RND 终值）。ETA ~25 min。
+- IOE 全预算 s0：retrain **56%**，`eval_retrain/score` **15506**。
+- 新作业：RND s1 from 同一份 offline ckpt，GPU1，wandb `s8snek4a`，已跳过 offline 进入 online（~100 it/s，显存 1.1 GiB）。4/6/7 不碰。
+- 单 seed 上 IOE 与 RND 仍像持平。等 IOE s1 终值，再看第二颗 RND seed。

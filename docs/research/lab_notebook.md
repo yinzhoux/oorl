@@ -825,3 +825,11 @@ RND 已写出 \(D_{\mathrm{on}}\) 并进重训；IOE 也刚写完、刚起步。
 - GPU0 IOE s2 `3de4ppuu`：tmux `oorl-ioe-kitchen-ioe-s2`，`--no-offline-bonus`，buffer `ioe_seed2.npz`。online **1%**（7k，~82 it/s）。已过 5116。Q 170–198，**0 NaN**。`nonfinite_rate=0`，bonus 非 0。加载 eval **600** / 探索 220。
 - GPU1 RND s1 `n0lqs61o`：tmux `oorl-ioe-kitchen-rnd-s1`，buffer `rnd_seed1.npz`。online **1%**（7k，~90 it/s）。已过 5116。Q 172–197，**0 NaN**。加载 eval **713** / 探索 190。
 - 无 traceback。load 起来到 ~18，不再加卡。第一对终值不变。
+
+## 2026-09-24  第 86 轮
+
+第二对健康。load **15**，不加卡。4/6/7 不碰。无 traceback。第一对终值不动。
+
+- IOE s2 `3de4ppuu` online **9%**（85k，ETA ~3.1 h）。Q 126–196，**0 NaN**。`nonfinite_rate=0`，bonus 最后 0.112。eval 9 次全有限：`600, 766, 446, 216, 681, 683, 839, 833, **747**`。rollout **130/190 非 0**（max 1032）。
+- RND s1 `n0lqs61o` online **9%**（89k，ETA ~2.8 h）。Q 120–195，**0 NaN**。eval 9 次全有限：`713, 766, 793, 63, 752, 805, 761, 86, **786**`。63 / 86 后面立刻回来，不是崩。rollout **118/199 非 0**（max 994）。
+- 和第一对早期一样，在线剥削头抖动大。等 `eval_retrain`。

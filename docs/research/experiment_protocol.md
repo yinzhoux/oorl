@@ -111,16 +111,16 @@ python main_offline2online2offline.py --config configs/ooo/iql-ooo/mujoco_halfch
 同一 \(\mathcal{A}_{\mathrm{ext}}\)、同一 \(T\)，只换 \(D_{\mathrm{on}}\)：
 
 ```bash
-python main_ooo_retrain.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
-  --train.online-buffer-path runs/hc_ioe_seed0.npz \
-  --train.retrain-updates 2000000 \
-  --wandb.group ooo-ioe-h3
+CUDA_VISIBLE_DEVICES=0 ./scripts/launch_ooo_retrain.sh \
+  --buffer runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz \
+  --retrain-updates 2000000
 
-python main_ooo_retrain.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0 \
-  --train.online-buffer-path runs/hc_rnd_seed0.npz \
-  --train.retrain-updates 2000000 \
-  --wandb.group ooo-ioe-h3
+CUDA_VISIBLE_DEVICES=3 ./scripts/launch_ooo_retrain.sh \
+  --buffer runs/buffers/mujoco_halfcheetah_medium-v0_rnd_seed0.npz \
+  --retrain-updates 2000000
 ```
+
+半截etah medium 第一对的 in-loop `eval_retrain` 已经是同一 \(\mathcal{A}_{\mathrm{ext}}\) 换 \(D_{\mathrm{on}}\)（RND 15420 vs IOE 15396）。独立 H3 脚本是复现，不是新比较。
 
 `retrain-updates` 必须两边相同。默认 OOO 全预算大约是 `offline_updates + online_frames`（`rev_utd=1` 时为 2e6）。只比 `eval_retrain/score`。
 

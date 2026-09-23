@@ -94,6 +94,29 @@ def test_ooo_lab_status_parses_tqdm(tmp_path):
     assert "abc" in info["wandb"]
 
 
+def test_launch_ooo_retrain_refuses_without_gpu_or_buffer():
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "launch_ooo_retrain.sh"
+    no_gpu = subprocess.run(["bash", str(script), "--buffer", "x.npz"], capture_output=True, text=True)
+    assert no_gpu.returncode != 0
+    assert "CUDA_VISIBLE_DEVICES" in no_gpu.stderr
+    env = {"CUDA_VISIBLE_DEVICES": "3"}
+    no_buf = subprocess.run(["bash", str(script)], capture_output=True, text=True, env={**env})
+    assert no_buf.returncode != 0
+    assert "--buffer" in no_buf.stderr
+
+
+def test_kitchen_rnd_yaml_parses():
+    from config import OOOConfig, parse
+
+    cfg = parse(OOOConfig, ["--config", "configs/ooo/iql-ooo/D4RL_kitchen_mixed-v2_rnd.yaml"])
+    assert cfg.world.task_name == "D4RL/kitchen/mixed-v2"
+    assert cfg.algo.explore_bonus == "rnd"
+    assert cfg.train.seed == 0
+
+
 def test_empty_buffer_save_raises(tmp_path):
     buf = Buffer(np.zeros(1, dtype=np.float32), np.zeros(1, dtype=np.float32), size=4)
     try:

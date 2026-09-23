@@ -302,3 +302,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - IOE 全预算 s0 终值 `eval_retrain/score` **15529**（`an0zbgbt`）。offline 也加了 bonus，不是公平对照。
 - 公平对照仍是 RND 15420 vs IOE 15396。
 - 第二对 seed：RND s1 online 42%（15358），IOE s2 online 18%（15379）。
+
+## 2026-09-23  第 29 轮
+
+halfcheetah 公平对照已持平，本想上 kitchen。5090 共用 `oorl` venv 没有 `gymnasium-robotics`，Minari 也没有 kitchen 数据。不往共用环境装包。改补第三颗 RND seed。
+
+- 新作业：RND s2 from 同一份 ckpt，GPU3，wandb `q1f83zf6`，已进 online（~105 it/s）。
+- 还在跑：RND s1 online 46%（15363）；IOE s2 online 21%（12204，早期抖动）。
+- 加了 `scripts/launch_ooo_retrain.sh` 和 kitchen RND yaml，单测过。H3 独立重训先不起：第一对 in-loop 重训已经比过这两份 \(D_{\mathrm{on}}\)。
+- 4/6/7 不碰。现在 3 份 online，load ~20，不再加卡。

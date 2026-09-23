@@ -100,4 +100,10 @@ tmux new -d -s oorl-ioe-pretrain \
 # ckpt 齐了再上对照（跳过 1e6 offline）
 tmux new -d -s oorl-ioe-gpu1 \
   'export CUDA_VISIBLE_DEVICES=1; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_job.sh --bonus rnd --seed 0 --load-offline-ckpt runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt'
+
+# H3：同一 A_ext，只换已保存的 D_on
+tmux new -d -s oorl-ioe-h3-gpu0 \
+  'export CUDA_VISIBLE_DEVICES=0; source ~/zhoujianxun/env_set.sh oorl; cd ~/zhoujianxun/repos/oorl-ioe; exec ./scripts/launch_ooo_retrain.sh --buffer runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz --retrain-updates 2000000'
 ```
+
+kitchen mixed 的 yaml 已齐（`D4RL_kitchen_mixed-v2.yaml` / `_ioe.yaml` / `_rnd.yaml`），但 5090 的 `oorl` venv **没有** `gymnasium-robotics`，Minari 本地也没有 kitchen 数据集。不要往共用 venv 里乱装。kitchen 预训先卡住。

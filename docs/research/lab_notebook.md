@@ -247,3 +247,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：retrain **66%**（1.32M）。`eval_retrain/score` **15418**。
 - IOE from ckpt s1：retrain **39%**（778k）。`eval_retrain/score` **15306**（从 25% 的 13985 爬回）。
 - 同约 40% 公平点：IOE 15306 vs RND 当时 15189，噪声内持平。25% 回落已恢复。等终值。
+
+## 2026-09-23  第 23 轮
+
+磁盘安静，load ~14。RND 约 27 min 收尾。不加第四卡。
+
+- IOE 全预算 s0：retrain **26%**（512k）。`eval_retrain/score` **15187**（从 11857 爬回）。
+- RND from ckpt：retrain **82%**（1.65M，ETA ~27 min）。`eval_retrain/score` **15575**。
+- IOE from ckpt s1：retrain **55%**（1.11M）。`eval_retrain/score` **15433**。
+- 同约 55%：IOE 15433 vs RND 当时 15265。同约 26%：全预算 IOE 15187，ckpt IOE 当时 13985，RND 当时 15442。仍在 15.2–15.6k 噪声带。等 RND 终值。

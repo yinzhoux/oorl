@@ -13,9 +13,10 @@
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M |
 | 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | **完成** | **15484** | **15402** | 探索头 12611；`D_on` 146M |
 | 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | **完成** | **15299** | **15537** | 探索头 12025；`D_on` 146M |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 92% | **556*** | — | 尚未 online；剥削头 eval 181–826 |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | **online 10%** | **0*** | — | offline eval 最高 855；online rollout **14/213 非 0**（最高 749）；最新 IOE 统计 NaN；非公平对照 |
 | 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | **完成** | — | — | `runs/ckpts/D4RL_kitchen_mixed-v2_offline_s0.pt`（14M） |
-| 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **online 2%** | **582*** | — | 加载后 eval 582 / explore 127。前 41 条 rollout：**7 条非 0**（250–764），34 条 0。不是历史那种全程 0 |
+| 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **online 20%** | **0*** | — | 加载 eval 582；之后 19 次 eval 都是 0。rollout **7/422 非 0**（最高 764），后半几乎全 0 |
+| 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | **online 0%** | — | — | 同一份 ckpt 的公平对照，刚起步 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -29,4 +30,4 @@
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
 
-kitchen mixed：不新建环境。共享 offline 头已写出。RND s0 `n3tujtnd` 已进 **online**：`rollout/episode_return` 不是恒 0（前 41 局有 764/751/410 等，也有很多 0）。历史「online 一直 0」是环境 kwargs，已修。现在的 0 是探索头经常完不成目标，不是 env 再退回稀疏。IOE s0 还在 offline 92%，不是公平对照。
+kitchen mixed：不新建环境。online **不是恒 0**，但非零很稀。RND from ckpt：7/422 非零（最高 764），加载后 eval 582，之后 19 次 eval 都是 0。IOE from scratch：14/213 非零（最高 749），最新 IOE 统计 NaN。公平 IOE from ckpt `mw46td1c` 刚在 GPU2 起步。历史全程 0 是 env kwargs；现在是探索头很少碰到目标。主指标仍等 `eval_retrain`。

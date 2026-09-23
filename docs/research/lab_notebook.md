@@ -535,3 +535,12 @@ HC 第二对收尾。不建环境，不 pip。
 - 历史全程 0 是 env kwargs；现在 0 和几百交替，是探索头经常碰不到目标。环境修对了。
 - kitchen IOE s0 仍 offline **92%**（ETA ~13 min）。offline 带了 IOE bonus，不能跟这份 RND 比。后面再从同一 ckpt 起 IOE。
 - load 掉到 ~10 再回升。4/6/7 不碰。半人马终值不动。
+
+## 2026-09-23  第 52 轮
+
+两份都进 online 了。load ~12，GPU2 空着，用现成 oorl 起了公平 kitchen IOE from ckpt。
+
+- RND `n3tujtnd` online **20%**。rollout **7/422 非 0**（max 764，mean 7.5）。非零几乎都在最前面；后半连续 0。加载 eval 582 之后 **19 次 eval 都是 0**（10 条 eval × 约 1.7% 命中，也可能剥削头在 online 更新后不会做任务了）。
+- IOE from scratch `fvtxwkpx` online **10%**。rollout **14/213 非 0**（max 749，mean 24.8）。offline eval 最高 855，online 以来 8 次 eval 为 0。最新一步 IOE 诊断全是 **NaN**（`ioe_pi_mean` / bonus / adv），`pos_rate=0`。还不能说公式炸了，但要盯着公平那份会不会重现。
+- 公平 IOE from ckpt seed 1 `mw46td1c`：GPU2，已进 online，无 traceback。
+- 都不是历史那种全程 0。非零稀，只看 summary 会误判。半人马终值不动。load ~14。4/6/7 不碰。

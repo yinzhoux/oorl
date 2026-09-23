@@ -275,3 +275,13 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - IOE 全预算 s0：retrain **56%**，`eval_retrain/score` **15506**。
 - 新作业：RND s1 from 同一份 offline ckpt，GPU1，wandb `s8snek4a`，已跳过 offline 进入 online（~100 it/s，显存 1.1 GiB）。4/6/7 不碰。
 - 单 seed 上 IOE 与 RND 仍像持平。等 IOE s1 终值，再看第二颗 RND seed。
+
+## 2026-09-23  第 26 轮
+
+第一对同 ckpt 终值出来。load 回落到 ~8 后起了 IOE s2。
+
+- **公平对照终值**：RND s0 `jdpyvouc` = **15420**；IOE s1 `2hfz12w7` = **15396**。差 24，噪声内持平。探索头 11661 vs 11316，也不是主指标。
+- IOE 全预算 s0：retrain **80%**，中间 `eval_retrain/score` **15367**。ETA ~29 min。
+- RND s1：online **22%**，早期 `eval/score` 14080（还在爬）。
+- 新作业：IOE s2 from 同一份 ckpt，GPU2，wandb `sbdvhm2z`，已进 online（~97 it/s）。4/6/7 不碰。
+- H2 在 halfcheetah medium 的 n=1 上不成立。下一步靠第二对 seed，以及之后是否换更缺高优势动作的任务。

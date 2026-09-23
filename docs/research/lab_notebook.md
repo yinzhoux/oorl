@@ -365,3 +365,12 @@ RND s1 已进最终重训。load ~15，磁盘安静。不加卡。
 - IOE s2：online **85%**，ETA ~31 min 进 retrain。`eval/score` **15589**
 - RND s2：online **71%**，`eval/score` **15488**
 - 公平终值未变。
+
+## 2026-09-23  第 36 轮
+
+三份都健康。load ~18。不加卡。
+
+- RND s1：retrain **30%**，`eval_retrain/score` **15324**（18% 时 15395，平台期）。
+- IOE s2：online **94%**，ETA ~10 min 进 retrain。`eval/score` **13757**（收尾前一次回落）。
+- RND s2：online **82%**，`eval/score` **15343**
+- 公平终值未变。

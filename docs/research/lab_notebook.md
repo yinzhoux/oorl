@@ -466,3 +466,24 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - IOE s2：retrain **79%**，ETA ~33 min。
 - RND s2：retrain **70%**，ETA ~44 min。
 - 公平终值未变。4/6/7 不碰。load ~16–18。
+
+## 2026-09-23  第 45 轮
+
+三份都健康。不加卡。kitchen 仍在 offline。
+
+- kitchen IOE s0：offline **24%**（244k），加速到 ~135 it/s，ETA ~1.6 h 进 online。无 traceback。
+- IOE s2：retrain **90%**，ETA ~14 min，这一轮还没有终值。
+- RND s2：retrain **82%**，ETA ~25 min。
+- 活着的 run 仍无 summary。公平终值未变。4/6/7 不碰。load ~15。
+
+## 2026-09-23  第 46 轮
+
+用户再确认：**直接跑，不要建环境。** 隔离 `.ext` 已经不在。三份作业都在共用 `oorl` venv 里，没有新 venv、没有再 pip。
+
+用 GPU1 绑卡读了 wandb（读完即退，GPU1 仍 27 MiB / 0 进程）：
+
+- kitchen IOE s0 `fvtxwkpx`：offline **25%**（250k / 1e6，~109 it/s，ETA ~1.9 h 进 online）。**`eval/score` = 293.2，`eval_explore/score` = 121.3，都不是 0。** 这是 `world.eval` 在 live `eval_env` 上的周期评估，和当初 online 恒 0 是同一条环境路径。kwargs + persistent wrap 在真实训练作业里已经生效。online 采集回报还要等 offline 跑完。
+- IOE s2 `sbdvhm2z`：retrain **91%**（1.833M），`eval_retrain` **15447**（早先 15077 的低谷已回来），剥削头 15521，探索头 12117。
+- RND s2 `q1f83zf6`：retrain **83%**（1.667M），`eval_retrain` **15428**（早先 3956 只是重训起步），剥削头 15400，探索头 11765。
+- 第二对中间值也打平（Δ19），和第一对 15420 vs 15396 同一量级。H2 在 halfcheetah medium 上仍不成立。
+- RND s1 终值确认 15548。load ~13.6。4/6/7 不碰。不加卡。

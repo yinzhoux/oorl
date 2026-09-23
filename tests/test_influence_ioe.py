@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from algos import iql, ooo_iql
-from algos.modules.influence import raw_influence, spearman_rank
+from algos.modules.influence import InfluenceEstimator, raw_influence, spearman_rank
 
 
 def _as_float(x):
@@ -257,3 +257,20 @@ def test_ooo_offline_ckpt_heads_roundtrip(tmp_path):
         e_dst = dst.explore.actor(q, deterministic=True)
     assert torch.allclose(a_src, a_dst, atol=1e-5)
     assert torch.allclose(e_src, e_dst, atol=1e-5)
+
+
+def test_ioe_bonus_stays_finite_if_q_is_nan():
+    agent = _make_iql()
+    orig = agent.critic_target
+
+    def broken_critic(obs, act):
+        return orig(obs, act) * float("nan")
+
+    agent.critic_target = broken_critic
+    est = InfluenceEstimator(device="cpu")
+    batch = _batch_from_actions(
+        agent, torch.randn(8, 6), torch.randn(8, 3).clamp(-0.9, 0.9)
+    )
+    bonus, info = est.update(agent, batch)
+    assert torch.isfinite(bonus).all()
+    assert torch.isfinite(torch.tensor(float(info["train/ioe_bonus_mean"])))

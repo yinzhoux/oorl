@@ -67,6 +67,8 @@ def raw_influence(
 
     weight, adv, q_sa = _awr_weight(exploit, observations, actions)
     mu, q_grad = _action_q_grad(exploit, observations)
+    q_grad = torch.nan_to_num(q_grad, nan=0.0, posinf=0.0, neginf=0.0)
+    weight = torch.nan_to_num(weight, nan=0.0, posinf=100.0, neginf=0.0)
 
     pull = ((actions - mu) * q_grad).sum(dim=-1, keepdim=True)
     i_pi = weight * pull
@@ -80,6 +82,7 @@ def raw_influence(
         i_q = td.abs() * kernel
 
     score = i_pi + float(q_coef) * i_q
+    score = torch.nan_to_num(score, nan=0.0, posinf=0.0, neginf=0.0)
     info = {
         "train/ioe_raw_mean": scalar(score.mean()),
         "train/ioe_pi_mean": scalar(i_pi.mean()),
@@ -129,6 +132,10 @@ class InfluenceEstimator:
             action_bandwidth=self.action_bandwidth,
         )
         raw = raw.detach()
+        finite = torch.isfinite(raw)
+        nonfinite_rate = 1.0 - finite.float().mean()
+        if bool((~finite).any()):
+            raw = torch.where(finite, raw, torch.zeros_like(raw))
         scale = torch.sqrt(self.score_rms.var).clamp(min=1e-8)
         bonus = raw / scale
         self.score_rms.update(raw.squeeze(-1))
@@ -138,6 +145,7 @@ class InfluenceEstimator:
             info = raw_info
             info["train/ioe_bonus_mean"] = scalar(bonus.mean())
             info["train/ioe_score_var"] = scalar(self.score_rms.var)
+            info["train/ioe_nonfinite_rate"] = scalar(nonfinite_rate)
         return bonus, info
 
     def export_state(self) -> dict:

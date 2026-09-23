@@ -544,3 +544,13 @@ HC 第二对收尾。不建环境，不 pip。
 - IOE from scratch `fvtxwkpx` online **10%**。rollout **14/213 非 0**（max 749，mean 24.8）。offline eval 最高 855，online 以来 8 次 eval 为 0。最新一步 IOE 诊断全是 **NaN**（`ioe_pi_mean` / bonus / adv），`pos_rate=0`。还不能说公式炸了，但要盯着公平那份会不会重现。
 - 公平 IOE from ckpt seed 1 `mw46td1c`：GPU2，已进 online，无 traceback。
 - 都不是历史那种全程 0。非零稀，只看 summary 会误判。半人马终值不动。load ~14。4/6/7 不碰。
+
+## 2026-09-23  第 53 轮
+
+load 一度到 21，不加卡。三份都在 online。
+
+- RND：online **24%**，rollout **6/500 非 0**（max 751）。加载后 23 次 eval 仍是 0。
+- IOE from scratch：online **14%**，仍是 **14/308 非 0**（没有新的成功局），IOE 统计仍 NaN。
+- 公平 IOE `mw46td1c`：84 局里 1 条 404，**干净 ckpt 上 7 分钟也 NaN**。不是 from-scratch 独有。NaN bonus 会污染探索头。
+- 改了 `influence.py`：\(\nabla_a Q\) / \(w\) / score 非有限则置 0，RMS 只吃有限值。单测 27 过。只 rsync 了这个文件。停掉 GPU2 旧作业，重起 `fncvei39`（同一 ckpt，seed 1）。from-scratch 和 RND 没动。
+- load 回到 ~12。4/6/7 不碰。

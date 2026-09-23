@@ -438,3 +438,13 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - `diagnose_kitchen_reward.py` 回放 2 条 demo：存储回报 154 / 358，live 407 / 358，**不是 0**。历史 online 恒 0 就是 kwargs 丢掉后的稀疏默认，不是 3.11 物理把完成球打没。
 - 已在 GPU0 用现成环境起 kitchen mixed IOE seed 0：tmux `oorl-ioe-kitchen-gpu0`，wandb `fvtxwkpx`，offline ~100 it/s。
 - RND s1 `s8snek4a` 终值出来了：`eval_retrain/score` **15548**（在线 15406）。第二对还差 IOE s2。
+
+## 2026-09-23  第 42 轮
+
+积压的 timer 到了。不加作业，不建环境，不 pip。HC 的 offline ckpt 已经在，不再 `pretrain-only`。
+
+- kitchen IOE s0 `fvtxwkpx`：offline **3%**（29k/1e6），~107 it/s，ETA ~2.5 h 进 online。GPU0 1.4G / 22%。无 traceback。eval 数字只上 wandb，日志里还没有 `eval/score`。
+- IOE s2 `sbdvhm2z`：retrain **63%**，ETA ~51 min。
+- RND s2 `q1f83zf6`：retrain **54%**，ETA ~68 min。
+- RND s1 已结束 **15548**。公平终值仍是 15420 vs 15396。
+- GPU1 空着。4/6/7 不碰。load ~14。

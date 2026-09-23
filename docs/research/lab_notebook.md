@@ -574,3 +574,12 @@ load 一度到 21，不加卡。三份都在 online。
 - IOE from scratch **34%**，窗口 10/500 非 0，NaN 依旧。
 - 公平 IOE **18%**，仍 1/389 非 0，bonus=0 / nonfinite_rate=0。
 - 没有新结论。等 online 结束进重训。
+
+## 2026-09-23  第 56 轮
+
+三份健康。load ~18，不加卡。
+
+- RND **55%**，ETA ~80 min 进重训。窗口仍 1/500 非 0。eval 加载后 55 次 0。
+- IOE from scratch **44%**，窗口 7/500 非 0，NaN 依旧。
+- 公平 IOE **27%**，仍 1/500 非 0，bonus=0。
+- 无 traceback。等 RND 重训终值。

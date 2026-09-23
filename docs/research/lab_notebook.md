@@ -592,3 +592,12 @@ load 一度到 21，不加卡。三份都在 online。
 - IOE from scratch **53%**，窗口 5/500 非 0，NaN 依旧。
 - 公平 IOE **37%**，1/500 非 0，bonus=0。
 - 无新结论。
+
+## 2026-09-23  第 58 轮
+
+三份健康。load ~14，不加卡。
+
+- RND **76%**，ETA ~45 min 进重训。
+- IOE from scratch **63%**。
+- 公平 IOE **46%**，bonus=0。
+- 尚未重训。无 traceback。

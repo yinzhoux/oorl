@@ -514,3 +514,13 @@ HC 第二对收尾。不建环境，不 pip。
 - kitchen IOE s0 `fvtxwkpx`：offline **68%**（678k，~126 it/s，ETA ~42 min 进 online）。`eval/score` **181**（explore 134）。从 743 落到 181 仍是 offline IQL 抖动，不是历史那种全程 0。还没有 `ooo online` / `rollout/episode_return`。
 - kitchen 共享头 `nsj2itdb`：offline **56%**（560k，~243 it/s，ETA ~30 min）。ckpt 还没写。无 traceback。
 - load ~15。4/6/7 不碰。半人马终值不动。
+
+## 2026-09-23  第 50 轮
+
+两份仍在 offline。不建环境，不加卡。
+
+- kitchen IOE s0：offline **71%**（713k，~133 it/s，ETA ~36 min）。剥削头 `eval/score` **826**（新高），探索头 `eval_explore/score` **0**。
+- 环境没坏：同一条 `eval_env` 上剥削头能拿到 826。探索头从 89–134 掉到正好 0，可能是这一轮 10 条 eval 都没完成任务，也可能是 IOE 探索策略在 kitchen 上不碰目标。
+- 当初「online 一直 0」有两层：kwargs 丢掉后的稀疏环境（已修），以及探索头本身回报为 0。第二层还没排除。进 online 后看 `rollout/episode_return`。
+- 共享头：offline **63%**（631k，~270 it/s，ETA ~23 min）。ckpt 未写。无 traceback。
+- load ~15。4/6/7 不碰。

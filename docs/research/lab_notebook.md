@@ -220,3 +220,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：retrain **23%**（460k/2e6，~234 it/s，ETA ~1h50）。`eval_retrain/score` 从 11050 **爬到 15442**（已回到在线剥削量级）。在线 `eval/score` 仍是 15309。
 - IOE from ckpt s1：online **97%**，ETA ~6 min 进 retrain。`eval/score` **15387**，探索 10894。
 - 14% 时的 11050 只是从零 IQL 热身，不能当对照。等 IOE s1 进重训后再比同一预算下的爬升曲线。
+
+## 2026-09-23  第 20 轮
+
+磁盘安静，load ~17。两边同 ckpt 作业都在最终重训。不加第四卡。
+
+- IOE 全预算 s0：online **87%**，`eval/score` **15331**，探索 12451。
+- RND from ckpt：retrain **40%**（808k/2e6）。`eval_retrain/score` **15189**（23% 时 15442，平台期）。
+- IOE from ckpt s1：已进 retrain **13%**（263k/2e6，~246 it/s）。在线 `eval/score` **15355**。**中间** `eval_retrain/score` **15032**。`D_on` 已写出 `runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz`（146M）。
+- 近似同预算：IOE@263k = 15032，RND@282k 当时只有 11050。可能是 IOE 的 \(D_{\mathrm{on}}\) 更好学，也可能是 RND 早期一次低评。等 IOE 到 40% 再比。

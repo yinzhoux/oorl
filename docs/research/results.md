@@ -13,8 +13,8 @@
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M |
 | 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | **完成** | **15484** | **15402** | 探索头 12611；`D_on` 146M |
 | 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | **完成** | **15299** | **15537** | 探索头 12025；`D_on` 146M |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 41% | **743** | — | live eval **不是 0**（explore 89）；尚未 online |
-| 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | offline 1% | — | — | 现成 oorl；`--no-offline-bonus`；ckpt `D4RL_kitchen_mixed-v2_offline_s0.pt` |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 47% | **488*** | — | live eval 在 293–743 间抖，**不是 0**（explore 129）；尚未 online |
+| 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | offline 13% | — | — | 现成 oorl；`--no-offline-bonus`；~299 it/s；ckpt 尚未写出 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -28,4 +28,4 @@
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
 
-kitchen mixed：不新建环境。IOE s0 offline eval 已到 **743**（不是 0）。online 采集回报还没到。GPU1 在训一份无 bonus 的共享 offline 头，供后面公平 RND/IOE。
+kitchen mixed：不新建环境。IOE s0 仍在 offline，live eval **488**（上一拍 743，offline IQL 会抖），全程不是 0。online 采集回报还没到。GPU1 共享 offline 头 13%，ckpt 还没写出。

@@ -498,3 +498,11 @@ HC 第二对收尾。不建环境，不 pip。
 - kitchen IOE s0：offline **41%**（408k，~133 it/s，ETA ~1.2 h 进 online）。`eval/score` 升到 **743**（explore 89），live env 仍然不是 0。online 还没开始。
 - GPU1/2/3 空出来之后，在 GPU1 用现成 oorl 起了 kitchen **共享 offline 头**（`oorl-ioe-kitchen-pretrain`，wandb offline `nsj2itdb`，`--no-offline-bonus --stop-after-offline`，~244 it/s，ETA ~1.1 h）。当前 kitchen IOE 带了 offline bonus，不能当公平对照；这份 ckpt 是为后面 kitchen RND/IOE 准备的。
 - 无 traceback。load ~14。4/6/7 不碰。GPU2/3 先空着，不再铺半人马。
+
+## 2026-09-23  第 48 轮
+
+两份 kitchen 都活着。不建环境，不加卡。HC from-ckpt 终值上一轮已经齐了，不用再动。
+
+- kitchen IOE s0 `fvtxwkpx`：offline **47%**（469k，~99 it/s，ETA ~1.5 h 进 online）。`eval/score` **488**（explore 129）。上一拍 743 是 offline IQL 抖动，不是掉回 0。还没有 `ooo online`。
+- kitchen 共享头 `nsj2itdb`：offline **13%**（130k，~299 it/s，ETA ~48 min）。ckpt 还没写。无 traceback。
+- load ~16。GPU2/3 空着。4/6/7 不碰。半人马不再加。

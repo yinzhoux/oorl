@@ -13,13 +13,13 @@
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M |
 | 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | **完成** | **15484** | **15402** | 探索头 12611；`D_on` 146M |
 | 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | **完成** | **15299** | **15537** | 探索头 12025；`D_on` 146M |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | **作废** | **0*** | — | online 数值崩坏：Q/IOE/explore 全 NaN。已停，未写 \(D_{\mathrm{on}}\) |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | **作废** | **0*** | — | 仍写出脏 \(D_{\mathrm{on}}\)：988541/1e6 行动作 NaN（11459 步后）。已挪到 `runs/buffers/poisoned/` |
 | 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | **完成** | — | — | `runs/ckpts/D4RL_kitchen_mixed-v2_offline_s0.pt`（14M） |
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 1%** | **725** | — | 重采；`obs_clip=10`。1e4 步时 Q=182、IOE bonus 有限非 0、`nonfinite_rate=0`，已过旧崩点 5116 |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 1%** | **827** | — | 重采；第二次 eval 仍是 827（旧 run 第二次起就是 0） |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 2%** | **637** | — | 重采 16k 步。eval 725→763→637，全非 0。Q=170、IOE 0 NaN、bonus 非恒 0、`nonfinite_rate=0`。rollout 23/46 非 0（max 756） |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 2%** | **142** | — | 重采 17k 步。eval 698→827→142，全非 0。Q=168。rollout 32/52 非 0（max 766） |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -41,3 +41,5 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - IOE 诊断 NaN 是同一件事的下游：Q 已经非有限，再乘 \(\nabla_a Q\) 就是 \(0\times\infty\)。旧 sanitizer 把 bonus 置 0，等于没做 IOE。
 
 修复（RND / IOE 共用，不改 IQL 超参）：`obs_clip=10`；IQL 遇到非有限 loss 跳过该步；rollout 动作 `nan_to_num`；IOE 对 \(\nabla_a Q\) **clamp 而不是置 0**，诊断用有限均值。脏 run 作废，从同一份 kitchen ckpt 重采。
+
+重采 2%（已过旧崩点 5116）：IOE eval **725 / 763 / 637**，RND **698 / 827 / 142**，Q 和 IOE 统计 0 NaN。RND 第三次 eval 掉到 142，但不是 0。主指标等重训。

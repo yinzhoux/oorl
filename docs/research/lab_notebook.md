@@ -647,3 +647,12 @@ RND 进重训了。load 因写 buffer 冲到 22，不加卡。
 - 修复：`World.obs_clip=10`；IQL 非有限 loss 不回传；rollout 动作消毒；IOE unwrap compile、`exp` 先 clamp logit、\(\nabla_a Q\) clamp 到 \(\pm 10\)（不再把 Inf 置 0），诊断 `nanmean`。单测 31 过。不新建环境、不 pip。4/6/7 不碰。
 - 已停 GPU1/2 脏作业，脏 \(D_{\mathrm{on}}\) 挪到 `runs/buffers/poisoned/`。从同一 ckpt 重开：GPU0 IOE s1 `dkugp8mf`，GPU1 RND s0 `ty3cd6c9`。
 - 重采 1e4 步（已过旧崩点）：IOE `q1=182`、`ioe_pi` 有限、bonus 非 0、`nonfinite_rate=0`，加载 eval **725**，rollout max 756。RND 第二次 eval 仍是 **827**（旧 run 从第二次起全 0），rollout max 766。无 traceback。
+
+## 2026-09-23  第 64 轮
+
+timer 提示还是旧作业，以重采为准。load ~15，不加卡。无 traceback。4/6/7 不碰。
+
+- from-scratch `fvtxwkpx` 其实还是写出了脏 \(D_{\mathrm{on}}\)：988541/1e6 行动作 NaN（11459 步后）。已挪到 `poisoned/D4RL_kitchen_mixed-v2_ioe_seed0.nan.npz`。
+- IOE `dkugp8mf` online **2%**（16k）。Q 157–196，**0 NaN**。IOE 414 点全有限，`nonfinite_rate=0`，`qgrad_abs` 5.4–6.3，bonus 非恒 0。eval **725 / 763 / 637**，探索 eval 353 / 235 / 207。rollout **23/46 非 0**（max 756）。
+- RND `ty3cd6c9` online **2%**（17k）。Q 158–201，**0 NaN**。eval **698 / 827 / 142**（第三次掉了，但不是 0）。rollout **32/52 非 0**（max 766）。
+- `obs_clip` 之后过了旧崩点，数值还活着。第三次 RND eval 142 要接着看，现在不能比 IOE/RND。主指标等重训。

@@ -229,3 +229,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：retrain **40%**（808k/2e6）。`eval_retrain/score` **15189**（23% 时 15442，平台期）。
 - IOE from ckpt s1：已进 retrain **13%**（263k/2e6，~246 it/s）。在线 `eval/score` **15355**。**中间** `eval_retrain/score` **15032**。`D_on` 已写出 `runs/buffers/mujoco_halfcheetah_medium-v0_ioe_seed1.npz`（146M）。
 - 近似同预算：IOE@263k = 15032，RND@282k 当时只有 11050。可能是 IOE 的 \(D_{\mathrm{on}}\) 更好学，也可能是 RND 早期一次低评。等 IOE 到 40% 再比。
+
+## 2026-09-23  第 21 轮
+
+磁盘安静，load 回落到 ~8。不加第四卡。
+
+- IOE 全预算 s0：online **97%**，ETA ~5 min 进 retrain。`eval/score` **15316**，探索 12463。
+- RND from ckpt：retrain **52%**（1.05M/2e6）。`eval_retrain/score` **15265**（平台期 15.2–15.4k）。
+- IOE from ckpt s1：retrain **25%**（507k）。`eval_retrain/score` **13985**（从 13% 的 15032 回落）。
+- 上一拍「IOE 早期更好学」被打回：同约 25% 预算，RND@23% 是 15442，IOE@25% 是 13985。重训曲线噪声大，仍不能下 H2。

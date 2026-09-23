@@ -704,3 +704,11 @@ timer 提示还是旧作业，以重采为准。load ~15，不加卡。无 trace
 - IOE `dkugp8mf` online **53%**（531k，ETA ~1.8 h）。Q **0 NaN**。`nonfinite_rate=0`，bonus 最后 0.166。eval 54 次全非 0，最新 **795**，最高 915。近 10 次均值 ~793（中间有一次 560）。探索 eval 最后 692。rollout 窗口 **450/500 非 0**（max 1073）。
 - RND `ty3cd6c9` online **54%**（540k）。日志里 16 it/s 是卡在 eval 的瞬时值，不是真慢下来。Q **0 NaN**。eval 55 次全非 0，最新 **858**，最高 1012。近 10 次均值 ~850。探索 eval 最后 812。rollout 窗口 **458/500 非 0**（max 1061）。
 - 近窗又换成 RND 更高（850 vs 793）。领先继续倒。等 `eval_retrain`。
+
+## 2026-09-24  第 71 轮
+
+两份健康。load **21.6**，不加卡。4/6/7 不碰。无 traceback。
+
+- IOE `dkugp8mf` online **62%**（616k，ETA ~1.4 h）。Q **0 NaN**。`nonfinite_rate=0`，bonus 最后 0.139。eval 62 次全非 0，最新 **786**，最高 917。近 10 次均值 ~802。探索 eval 最后 780。rollout 窗口 **456/500 非 0**（max 1073）。
+- RND `ty3cd6c9` online **63%**（630k，ETA ~1.3 h）。Q **0 NaN**。eval 64 次全非 0，最新 **948**，最高 1012。近 10 次均值 ~830。探索 eval 最后 795。rollout 窗口 **466/500 非 0**（max 1061）。
+- 近窗 RND 更高（830 vs 802），最新点差更大（948 vs 786）。仍是在线剥削头，等 `eval_retrain`。

@@ -356,3 +356,12 @@ RND s1 已进最终重训。load ~15，磁盘安静。不加卡。
 - IOE s2：online **75%**，`eval/score` **15535**
 - RND s2：online **60%**，`eval/score` **15517**（已从 11777 爬回）
 - 公平终值仍是 15420 vs 15396。9324 不能当下结论。
+
+## 2026-09-23  第 35 轮
+
+三份都健康。load ~10。不加卡。
+
+- RND s1：retrain **18%**，`eval_retrain/score` 从 9324 **爬到 15395**（已回到第一对终值量级）。
+- IOE s2：online **85%**，ETA ~31 min 进 retrain。`eval/score` **15589**
+- RND s2：online **71%**，`eval/score` **15488**
+- 公平终值未变。

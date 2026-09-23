@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-import numpy as np
 import torch
 import torch.nn as nn
 
@@ -142,6 +141,7 @@ class Agent:
         """Shallow-copy batch with task reward + scaled explore bonus."""
         out = dict(batch)
         ri = r_i.unsqueeze(-1) if r_i.ndim == 1 else r_i
+        ri = torch.nan_to_num(ri, nan=0.0, posinf=0.0, neginf=0.0)
         out["rewards"] = batch["rewards"] + self.cfg.intrinsic_scale * ri
         return out
 
@@ -247,11 +247,4 @@ class Agent:
     def get_rollout_policy(self, explore=True):
         if explore:
             return self.explore.get_rollout_policy(explore=True)
-
-        def func(observation):
-            if isinstance(observation, np.ndarray):
-                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
-            with torch.no_grad():
-                return self.exploit.actor(observation, deterministic=True)
-
-        return func
+        return self.exploit.get_rollout_policy(explore=False)

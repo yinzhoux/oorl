@@ -635,3 +635,13 @@ RND 进重训了。load 因写 buffer 冲到 22，不加卡。
 - IOE from scratch `fvtxwkpx`：online **94%**（937k，~77 it/s，ETA ~13 min）。IOE 统计仍 NaN。offline eval **92/100 非 0**（max **855**）；online eval 只有进 online 的第一点 **93.6**，之后 93 次 0。rollout 窗口 4/500 非 0（max 749）。还没有 \(D_{\mathrm{on}}\) npz。
 - 公平 IOE `fncvei39`：online **75%**（750k，ETA ~40 min）。`bonus=0`，`nonfinite_rate=0`，`ioe_pi_mean` 诊断仍 NaN。bonus hist 1/500 非 0（max 0.047）。加载 eval **732**，之后全 0。
 - 结论没变：kitchen 不是环境恒 0；上线后剥削 eval 掉 0 是三条共同的现象。RND 重训会不会整段 0 还要等终值。公平 IOE 这份实际是无加成探索，对照时要写清楚。
+
+## 2026-09-23  第 63 轮
+
+用户指出 kitchen online 已经数值崩坏、很多 NaN。查下来他说得对，而且比 IOE 诊断更严重。
+
+- RND `n3tujtnd` 的 \(D_{\mathrm{on}}\)：obs 全有限，**动作 895 万 / 900 万是 NaN**，994884 / 1e6 行坏掉。前 5116 步动作还在 [-1,1]，之后全 NaN。
+- 用 200 条数据集拟合的 std：15 维 \(<10^{-2}\)，最小 \(2\times10^{-6}\)。同一份 \(D_{\mathrm{on}}\) 归一化后 \(|z|\) 最大 **29489**（dim 39）。早期成功局把近常数物体维度拉爆，然后 actor 输出 NaN。
+- wandb：三条 kitchen 的 `exploit/train/q1` / `critic_loss` / `actor_loss` 上线后都变 NaN。RND 重训的 `train/q1` **500/500 NaN**。`batch_mean_reward` 一直有限。`eval_retrain=0` 作废。
+- 已停 GPU0 `fvtxwkpx`，避免再写出一份脏 IOE buffer。GPU1/2 等代码同步后停掉重开。
+- 修复：`World.obs_clip=10`；IQL 非有限 loss 不回传；rollout 动作消毒；IOE unwrap compile、`exp` 先 clamp logit、\(\nabla_a Q\) clamp 到 \(\pm 10\)（不再把 Inf 置 0），诊断 `nanmean`。单测 31 过。不新建环境、不 pip。4/6/7 不碰。

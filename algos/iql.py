@@ -20,6 +20,16 @@ def _raw_module(module: nn.Module) -> nn.Module:
     """Unwrap torch.compile so checkpoints stay portable."""
     return getattr(module, "_orig_mod", module)
 
+
+def _sanitize_action(action: torch.Tensor) -> torch.Tensor:
+    """Keep env.step / D_on finite if a head already NaN'd."""
+    action = torch.nan_to_num(action, nan=0.0, posinf=1.0 - 1e-6, neginf=-1.0 + 1e-6)
+    return torch.clamp(action, min=-1.0 + 1e-6, max=1.0 - 1e-6)
+
+
+def _finite_loss(loss: torch.Tensor) -> bool:
+    return bool(torch.isfinite(loss).all().item())
+
 @dataclass
 class AlgoConfig:
     name: str = "iql"
@@ -113,6 +123,7 @@ class Agent:
         For rollout.
         """
         action, _ = self.actor(observation)
+        action = _sanitize_action(action)
         if a_low < a_high:
             clipped_action = torch.clamp(action, min=a_low, max=a_high)
             return clipped_action
@@ -201,15 +212,17 @@ class Agent:
         with self.time_stats.span("value"):
             value_loss, value_info = self.value_loss(batch, collect_info=collect_info)
             self.value_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
-            value_loss.backward()
-            self.value_optimizer.step()
+            if _finite_loss(value_loss):
+                value_loss.backward()
+                self.value_optimizer.step()
         infos.update(value_info)
 
         with self.time_stats.span("critic"):
             critic_loss, critic_info = self.critic_loss(batch, collect_info=collect_info)
             self.critic_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
-            critic_loss.backward()
-            self.critic_optimizer.step()
+            if _finite_loss(critic_loss):
+                critic_loss.backward()
+                self.critic_optimizer.step()
         infos.update(critic_info)
 
         with self.time_stats.span("target"):
@@ -220,8 +233,9 @@ class Agent:
             with self.time_stats.span("actor"):
                 actor_loss, actor_info, _ = self.actor_loss(batch, collect_info=collect_info)
                 self.actor_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
-                actor_loss.backward()
-                self.actor_optimizer.step()
+                if _finite_loss(actor_loss):
+                    actor_loss.backward()
+                    self.actor_optimizer.step()
             infos.update(actor_info)
 
         return infos
@@ -256,7 +270,6 @@ class Agent:
             with torch.no_grad():
                 if explore:
                     return self._action(observation)
-                else:
-                    action = self.actor(observation, deterministic=True)
-                    return action
+                action = _sanitize_action(self.actor(observation, deterministic=True))
+                return action
         return func

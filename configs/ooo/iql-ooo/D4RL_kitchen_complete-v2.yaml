@@ -8,6 +8,7 @@ world:
   buffer_device: cuda
   state_normalization: true
   obs_norm_eps: 1.0e-06
+  obs_clip: 10.0
 train:
   offline_updates: 1000000
   online_frames: 1000000

@@ -274,3 +274,60 @@ def test_ioe_bonus_stays_finite_if_q_is_nan():
     bonus, info = est.update(agent, batch)
     assert torch.isfinite(bonus).all()
     assert torch.isfinite(torch.tensor(float(info["train/ioe_bonus_mean"])))
+    assert torch.isfinite(torch.tensor(float(info["train/ioe_pi_mean"])))
+    assert torch.isfinite(torch.tensor(float(info["train/ioe_adv_mean"])))
+
+
+def test_ioe_huge_q_grad_is_clamped_not_zeroed():
+    """Kitchen Q can be steep; Inf-style grads must stay a usable direction."""
+    agent = _make_iql()
+
+    def steep_critic(obs, act):
+        return (act * 1e8).sum(dim=-1, keepdim=True)
+
+    agent.critic_target = steep_critic
+    agent.value = lambda obs: torch.zeros(obs.shape[0], 1)
+    obs = torch.zeros(8, 6)
+    with torch.no_grad():
+        mu = agent.actor(obs, deterministic=True)
+    actions = (mu + 0.35).clamp(-0.9, 0.9)
+    score, info = raw_influence(agent, _batch_from_actions(agent, obs, actions))
+    assert torch.isfinite(score).all()
+    assert score.abs().mean().item() > 0.0
+    assert torch.isfinite(torch.tensor(float(info["train/ioe_pi_mean"])))
+    assert _as_float(info["train/ioe_qgrad_abs_mean"]) <= 10.0 + 1e-5
+
+
+def test_iql_skips_nonfinite_loss_without_poisoning_weights():
+    agent = _make_iql()
+    before = [p.detach().clone() for p in agent.critic.parameters()]
+    n = 8
+    batch = {
+        "observations": torch.randn(n, 6),
+        "actions": torch.randn(n, 3).clamp(-0.9, 0.9),
+        "next_observations": torch.randn(n, 6),
+        "rewards": torch.full((n, 1), float("nan")),
+        "terminated": torch.zeros(n, 1),
+        "truncated": torch.zeros(n, 1),
+    }
+    agent.update(batch, collect_info=False)
+    for p in agent.critic.parameters():
+        assert torch.isfinite(p).all()
+    for old, new in zip(before, agent.critic.parameters()):
+        assert torch.allclose(old, new)
+
+
+def test_rollout_policy_replaces_nan_actions():
+    agent = _make_iql()
+    orig = agent.actor
+
+    def nan_actor(observation, deterministic=False):
+        if deterministic:
+            return torch.full((observation.shape[0], 3), float("nan"))
+        return torch.full((observation.shape[0], 3), float("nan")), torch.zeros(observation.shape[0], 1)
+
+    agent.actor = nan_actor
+    out = agent.get_rollout_policy(explore=False)(np.zeros(6, dtype=np.float32))
+    assert torch.isfinite(out).all()
+    assert out.abs().max().item() <= 1.0
+    agent.actor = orig

@@ -21,6 +21,10 @@ class WorldCfg:
 
     state_normalization: bool = False
     obs_norm_eps: float = 1e-6
+    # Clip z-scored observations. Kitchen mixed has near-constant object
+    # qpos/qvel (std ~1e-6–1e-5); a live contact then becomes |z|~3e4 and
+    # the actor/Q heads NaN within a few thousand online steps.
+    obs_clip: float = 10.0
 
 
 class World:
@@ -113,12 +117,19 @@ class World:
     def _norm_obs(self, obs):
         if self._obs_mean_np is None:
             return obs
+        clip = float(getattr(self.cfg, "obs_clip", 0.0) or 0.0)
         if torch.is_tensor(obs):
             mean = self._obs_mean.to(device=obs.device, dtype=obs.dtype)
             std = self._obs_std.to(device=obs.device, dtype=obs.dtype)
-            return (obs - mean) / std
+            x = (obs - mean) / std
+            if clip > 0:
+                x = torch.clamp(x, -clip, clip)
+            return x
         obs = np.asarray(obs, dtype=np.float32)
-        return (obs - self._obs_mean_np) / self._obs_std_np
+        x = (obs - self._obs_mean_np) / self._obs_std_np
+        if clip > 0:
+            x = np.clip(x, -clip, clip)
+        return x
 
     def data_out(self, data):
         """Transform data leaving World toward the agent (batch or single obs)."""

@@ -156,6 +156,24 @@ def test_kitchen_rnd_yaml_parses():
     assert cfg.world.task_name == "D4RL/kitchen/mixed-v2"
     assert cfg.algo.explore_bonus == "rnd"
     assert cfg.train.seed == 0
+    assert cfg.world.obs_clip == 10.0
+
+
+def test_obs_norm_clips_exploding_kitchen_dims():
+    from world import World, WorldCfg
+
+    w = World.__new__(World)
+    w.cfg = WorldCfg(state_normalization=True, obs_norm_eps=1e-6, obs_clip=10.0)
+    w._obs_mean_np = np.zeros(3, dtype=np.float32)
+    w._obs_std_np = np.array([1.0, 1e-5, 1.0], dtype=np.float32)
+    w._obs_mean = torch.zeros(3)
+    w._obs_std = torch.tensor([1.0, 1e-5, 1.0])
+    raw = np.array([[0.0, 0.3, 0.0]], dtype=np.float32)
+    out = w._norm_obs(raw)
+    assert float(np.max(np.abs(out))) <= 10.0 + 1e-5
+    w.cfg.obs_clip = 0.0
+    raw_z = w._norm_obs(raw)
+    assert float(np.abs(raw_z[0, 1])) > 1000.0
 
 
 def test_empty_buffer_save_raises(tmp_path):

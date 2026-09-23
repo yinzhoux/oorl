@@ -506,3 +506,11 @@ HC 第二对收尾。不建环境，不 pip。
 - kitchen IOE s0 `fvtxwkpx`：offline **47%**（469k，~99 it/s，ETA ~1.5 h 进 online）。`eval/score` **488**（explore 129）。上一拍 743 是 offline IQL 抖动，不是掉回 0。还没有 `ooo online`。
 - kitchen 共享头 `nsj2itdb`：offline **13%**（130k，~299 it/s，ETA ~48 min）。ckpt 还没写。无 traceback。
 - load ~16。GPU2/3 空着。4/6/7 不碰。半人马不再加。
+
+## 2026-09-23  第 49 轮
+
+两份 kitchen 仍在 offline。不建环境，不加卡。
+
+- kitchen IOE s0 `fvtxwkpx`：offline **68%**（678k，~126 it/s，ETA ~42 min 进 online）。`eval/score` **181**（explore 134）。从 743 落到 181 仍是 offline IQL 抖动，不是历史那种全程 0。还没有 `ooo online` / `rollout/episode_return`。
+- kitchen 共享头 `nsj2itdb`：offline **56%**（560k，~243 it/s，ETA ~30 min）。ckpt 还没写。无 traceback。
+- load ~15。4/6/7 不碰。半人马终值不动。

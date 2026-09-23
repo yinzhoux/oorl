@@ -338,3 +338,12 @@ halfcheetah 公平对照已持平，本想上 kitchen。5090 共用 `oorl` venv 
 - IOE s2：online **40%**，`eval/score` **15470**
 - RND s2：online **21%**，`eval/score` **11777**（早期低谷，和 IOE s2 之前 12204 同类）
 - 公平终值未变。
+
+## 2026-09-23  第 33 轮
+
+三份都健康。load 回落到 ~11。ckpt 已在，不加卡。
+
+- RND s1：online **84%**，ETA ~26 min 进 retrain。`eval/score` **15353**
+- IOE s2：online **56%**，`eval/score` **15337**
+- RND s2：online **39%**，`eval/score` **13052**（从 11777 往上爬）
+- 公平终值未变。

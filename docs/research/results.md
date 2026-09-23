@@ -10,9 +10,9 @@
 | 2026-09-23 02:02 | halfcheetah medium | shared offline IQL | 0 | — | wandb offline `8x3sfzdn` | **完成** | — | — | `runs/ckpts/mujoco_halfcheetah_medium-v0_offline_s0.pt` |
 | 2026-09-23 03:42 | halfcheetah medium | RND from ckpt | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | **完成** | **15365** | **15420** | 第一份终值；探索头 11661；`D_on` 146M |
 | 2026-09-23 05:03 | halfcheetah medium | IOE from ckpt | 1 | 2 | [2hfz12w7](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/2hfz12w7) | **完成** | **15313** | **15396** | 同 ckpt 公平终值；探索头 11316；`D_on` 146M |
-| 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | online 46% | **15363** | — | 同一份 offline ckpt |
-| 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | online 21% | **12204** | — | 同一份 offline ckpt；早期抖动 |
-| 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | online 0% | **15378** | — | 同一份 offline ckpt；刚启动 |
+| 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | online 47% | **15363** | — | 同一份 offline ckpt |
+| 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | online 22% | **12204** | — | 同一份 offline ckpt；早期抖动 |
+| 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | online 1% | **15378** | — | 同一份 offline ckpt |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -21,4 +21,4 @@
 | RND | 0 | **15420** |
 | IOE | 1 | **15396** |
 
-差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对（RND s1 / IOE s2）还在 online。全预算 IOE s0 终值 **15529**，但 offline 阶段也加了 IOE bonus，不能跟上面两行直接比。
+差 24，小于重训过程中 ±300–400 的抖动。H2 在 halfcheetah medium 的 n=1 上不成立。第二对（RND s1 / IOE s2）和第三颗 RND s2 还在 online。全预算 IOE s0 终值 **15529**，但 offline 阶段也加了 IOE bonus，不能跟上面两行直接比。kitchen mixed 被 5090 缺少 `gymnasium-robotics` 挡住。

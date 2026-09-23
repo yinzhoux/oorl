@@ -311,3 +311,12 @@ halfcheetah 公平对照已持平，本想上 kitchen。5090 共用 `oorl` venv 
 - 还在跑：RND s1 online 46%（15363）；IOE s2 online 21%（12204，早期抖动）。
 - 加了 `scripts/launch_ooo_retrain.sh` 和 kitchen RND yaml，单测过。H3 独立重训先不起：第一对 in-loop 重训已经比过这两份 \(D_{\mathrm{on}}\)。
 - 4/6/7 不碰。现在 3 份 online，load ~20，不再加卡。
+
+## 2026-09-23  第 30 轮
+
+三份都活着。load ~20，磁盘安静。ckpt 已在，**不加** pretrain，不加第四卡。
+
+- RND s1：online **47%**，`eval/score` **15363**
+- IOE s2：online **22%**，`eval/score` **12204**（仍是早期低谷）
+- RND s2：online **1%**，`eval/score` **15378**
+- 公平终值未变：15420 vs 15396。

@@ -294,3 +294,11 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND s1：online **28%**，`eval/score` **15364**（已回到终值量级）。
 - IOE s2：online **4%**，`eval/score` **15292**。
 - 公平终值仍是 RND 15420 vs IOE 15396。
+
+## 2026-09-23  第 28 轮
+
+全预算 IOE s0 也结束了。用户问结论，写在这里。
+
+- IOE 全预算 s0 终值 `eval_retrain/score` **15529**（`an0zbgbt`）。offline 也加了 bonus，不是公平对照。
+- 公平对照仍是 RND 15420 vs IOE 15396。
+- 第二对 seed：RND s1 online 42%（15358），IOE s2 online 18%（15379）。

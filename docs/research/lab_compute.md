@@ -115,4 +115,13 @@ cd ~/zhoujianxun/repos/oorl-ioe
 ./scripts/launch_ooo_job.sh --bonus ioe --task D4RL/kitchen/mixed-v2 --seed 0
 ```
 
+共享 kitchen offline 头（无 bonus，供后面公平对照）：
+
+```bash
+export CUDA_VISIBLE_DEVICES=1
+source ~/zhoujianxun/env_set.sh oorl
+cd ~/zhoujianxun/repos/oorl-ioe
+./scripts/launch_ooo_job.sh --pretrain-only --task D4RL/kitchen/mixed-v2 --seed 0
+```
+
 `scripts/setup_kitchen_ext.sh` 在 lightyear 上仍会拒绝。误建过的 `.ext/kitchen-venv` 已删。

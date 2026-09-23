@@ -487,3 +487,14 @@ IOE s2 已进重训。RND s2 马上收 online。不加卡。
 - RND s2 `q1f83zf6`：retrain **83%**（1.667M），`eval_retrain` **15428**（早先 3956 只是重训起步），剥削头 15400，探索头 11765。
 - 第二对中间值也打平（Δ19），和第一对 15420 vs 15396 同一量级。H2 在 halfcheetah medium 上仍不成立。
 - RND s1 终值确认 15548。load ~13.6。4/6/7 不碰。不加卡。
+
+## 2026-09-23  第 47 轮
+
+HC 第二对收尾。不建环境，不 pip。
+
+- IOE s2 `sbdvhm2z` **结束**：`eval_retrain` **15402**，剥削头 15484，探索头 12611。
+- RND s2 `q1f83zf6` **结束**：`eval_retrain` **15537**，剥削头 15299，探索头 12025。
+- from-ckpt 全集：RND 15420 / 15548 / 15537（均值 **15502**），IOE 15396 / 15402（均值 **15399**）。H2 在 halfcheetah medium 上不成立。
+- kitchen IOE s0：offline **41%**（408k，~133 it/s，ETA ~1.2 h 进 online）。`eval/score` 升到 **743**（explore 89），live env 仍然不是 0。online 还没开始。
+- GPU1/2/3 空出来之后，在 GPU1 用现成 oorl 起了 kitchen **共享 offline 头**（`oorl-ioe-kitchen-pretrain`，wandb offline `nsj2itdb`，`--no-offline-bonus --stop-after-offline`，~244 it/s，ETA ~1.1 h）。当前 kitchen IOE 带了 offline bonus，不能当公平对照；这份 ckpt 是为后面 kitchen RND/IOE 准备的。
+- 无 traceback。load ~14。4/6/7 不碰。GPU2/3 先空着，不再铺半人马。

@@ -18,8 +18,8 @@
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 2%** | **637** | — | 重采 16k 步。eval 725→763→637，全非 0。Q=170、IOE 0 NaN、bonus 非恒 0、`nonfinite_rate=0`。rollout 23/46 非 0（max 756） |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 2%** | **142** | — | 重采 17k 步。eval 698→827→142，全非 0。Q=168。rollout 32/52 非 0（max 766） |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 9%** | **539** | — | 89k 步。eval 725/763/637/398/561/769/770/424/539，全非 0（max 770）。Q=129、IOE 0 NaN、bonus 非恒 0。rollout 137/202 非 0（max 1026） |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 9%** | **901** | — | 92k 步。eval 698/827/142/713/821/691/654/738/779/901，全非 0。142 是低谷不是崩。Q=136。rollout 150/211 非 0（max 1043） |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -42,4 +42,4 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 
 修复（RND / IOE 共用，不改 IQL 超参）：`obs_clip=10`；IQL 遇到非有限 loss 跳过该步；rollout 动作 `nan_to_num`；IOE 对 \(\nabla_a Q\) **clamp 而不是置 0**，诊断用有限均值。脏 run 作废，从同一份 kitchen ckpt 重采。
 
-重采 2%（已过旧崩点 5116）：IOE eval **725 / 763 / 637**，RND **698 / 827 / 142**，Q 和 IOE 统计 0 NaN。RND 第三次 eval 掉到 142，但不是 0。主指标等重训。
+重采 9%（~90k，已过旧崩点）：Q 和 IOE 仍 0 NaN。IOE 最新剥削 eval **539**（曲线 max 770）；RND 最新 **901**（142 只是第 3 次低谷，随后回到 700–900）。探索 rollout 命中率约 68–71%。主指标仍等重训，现在还不能下 H2。

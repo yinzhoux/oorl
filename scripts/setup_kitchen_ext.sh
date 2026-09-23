@@ -5,11 +5,40 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EXT="$ROOT/.ext/kitchen-venv"
-PY="${PYTHON:-python3}"
+
+pick_python() {
+  if [[ -n "${PYTHON:-}" ]]; then
+    echo "$PYTHON"
+    return
+  fi
+  local candidates=(
+    "${HOME}/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12"
+    "${HOME}/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13"
+  )
+  local extra
+  extra="$(command -v python3.12 || true)"
+  [[ -n "$extra" ]] && candidates+=("$extra")
+  extra="$(command -v python3 || true)"
+  [[ -n "$extra" ]] && candidates+=("$extra")
+  local c
+  for c in "${candidates[@]}"; do
+    [[ -x "$c" ]] || continue
+    if "$c" -c "import ensurepip" >/dev/null 2>&1; then
+      echo "$c"
+      return
+    fi
+  done
+  echo "refusing: no python with ensurepip (system python3-venv is often missing)" >&2
+  exit 1
+}
+
+PY="$(pick_python)"
+echo "base-python=$PY"
 
 mkdir -p "$ROOT/.ext"
-if [[ ! -x "$EXT/bin/python" ]]; then
+if [[ ! -x "$EXT/bin/python" || ! -x "$EXT/bin/pip" ]]; then
   echo "creating $EXT"
+  rm -rf "$EXT"
   "$PY" -m venv "$EXT"
 fi
 

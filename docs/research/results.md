@@ -18,8 +18,8 @@
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **retrain 82%** | **812** | **1055*** | 164 点，近 10 次 **988** / 近 20 次 **974**，最高 **1209**。窗内又有 819–825。Q~170 有限 |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **retrain 89%** | **728** | **1034*** | 177 点，近 10 次 **1018** / 近 20 次 **1025**，最高 **1272**。Q~184 有限 |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **完成** | **834** | **819** | 200 点。近 10 次 **950** / 近 20 次 **998**，最高 **1209**。最后三点 934, 910, **819** 是回落。`D_on` 457M，0 NaN |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **完成** | **874** | **877** | 200 点。近 10 次 **997** / 近 20 次 **983**，最高 **1272**。最后两点 895, **877** 是回落。`D_on` 457M，0 NaN |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -32,6 +32,15 @@
 | RND | 2 | **15537** | 15299 | 12025 |
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
+
+### kitchen mixed from-ckpt（`obs_clip=10`，同一份 offline 头）
+
+| 方法 | seed | `eval_retrain` 最后一点 | 近 10 次 | 近 20 次 | 最高 | 在线剥削头 | 探索头 |
+|------|------|-------------------------|----------|----------|------|------------|--------|
+| RND | 0 | **877** | 997 | 983 | 1272 | 874 | 793 |
+| IOE | 1 | **819** | 950 | 998 | 1209 | 834 | 640 |
+
+按和半人马相同的规则（最后一次 `eval_retrain`）：RND **877** vs IOE **819**（Δ58）。厨房单点波动大约 200，这个差在噪声里。近 20 次均值几乎打平（983 vs 998）。**H2 在 kitchen mixed 这一对 seed 上也不成立**；n=1，不能当成稳定差距。H4 成立：探索头 640–793，重训平台大约 980–1000。
 
 kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是环境恒 0：
 
@@ -47,7 +56,7 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - 两份 buffer 都是 1e6 × 59 / 9，**动作 0 NaN**（旧脏 RND 从第 5116 步起 994884/1e6 行坏掉）。观测有限，奖励在 \([0,4]\)。
 - 探索者回合回报（不是主指标）：RND **665 ± 259**（2120/2223 非 0，max 1250）；IOE **645 ± 268**（2095/2223 非 0，max 1298）。接近，支持 H4。
 - 在线剥削头终窗：IOE 最后 **812**（101 次全非 0，max **1106**，近 10 次均值 886）；RND 最后 **728**（max 1060，近 10 次均值 847）。领先来回倒过，不当终值。
-- 重训 Q 两边都有限（IOE `train/q1`~170，RND ~184），和脏 run「重训 Q 500/500 NaN」相反。
-- RND 重训 89% / 177 点：近 10 次 **1018**，近 20 次 **1025**，最高 **1272**，最新 1034。大约 18 min 结束。
-- IOE 重训 82% / 164 点：近 10 次 **988**，近 20 次 **974**，最高 **1209**，最新 1055。窗内又有 819 / 825，没有新的 <200。大约 28 min 结束。
-- 临近结束方差又上去了，近窗不再钉在 1045。终值以最后一次 `eval_retrain` 为准。现在不能下 kitchen 上的 H2。
+- 重训 Q 两边都有限（IOE 最后 `train/q1`~163，RND ~171），和脏 run「重训 Q 500/500 NaN」相反。
+- **RND 终值**：最后一点 **877**（200/200）。近 10 次 **997**，近 20 次 **983**，最高 **1272**。最后 15 点里多数仍在 1000–1080，末尾 895 / 877 是回落。
+- **IOE 终值**：最后一点 **819**（200/200）。近 10 次 **950**，近 20 次 **998**，最高 **1209**。最后 15 点里也有 1092 / 1087，末尾 934 / 910 / 819 是回落。
+- 按最后一点 RND 高 58；按近 20 次 IOE 高 15。都小于厨房评估噪声。这一对 seed **不支持 H2**。要第二对 seed 才能看是不是稳定打平。

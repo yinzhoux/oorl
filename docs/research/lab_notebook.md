@@ -347,3 +347,12 @@ halfcheetah 公平对照已持平，本想上 kitchen。5090 共用 `oorl` venv 
 - IOE s2：online **56%**，`eval/score` **15337**
 - RND s2：online **39%**，`eval/score` **13052**（从 11777 往上爬）
 - 公平终值未变。
+
+## 2026-09-23  第 34 轮
+
+RND s1 已进最终重训。load ~15，磁盘安静。不加卡。
+
+- RND s1：online 完成，`eval/score` **15385**。retrain **6%**，中间 `eval_retrain/score` **9324**（从零 IQL 早期低谷）。`D_on` 已写出 `rnd_seed1.npz`。
+- IOE s2：online **75%**，`eval/score` **15535**
+- RND s2：online **60%**，`eval/score` **15517**（已从 11777 爬回）
+- 公平终值仍是 15420 vs 15396。9324 不能当下结论。

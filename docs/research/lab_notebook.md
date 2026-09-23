@@ -374,3 +374,12 @@ RND s1 已进最终重训。load ~15，磁盘安静。不加卡。
 - IOE s2：online **94%**，ETA ~10 min 进 retrain。`eval/score` **13757**（收尾前一次回落）。
 - RND s2：online **82%**，`eval/score` **15343**
 - 公平终值未变。
+
+## 2026-09-23  第 37 轮
+
+IOE s2 已进重训。RND s2 马上收 online。不加卡。
+
+- RND s1：retrain **49%**（970k），`eval_retrain/score` **15160**。速度掉到 ~75 it/s。
+- IOE s2：online 完成，`eval/score` **15521**。retrain **10%**，中间 `eval_retrain/score` **13842**。`D_on` 已写出 `ioe_seed2.npz`。
+- RND s2：online **98%**，`eval/score` **15427**，ETA ~3 min 进 retrain。
+- 第二对还没有终值。公平终值仍是 15420 vs 15396。

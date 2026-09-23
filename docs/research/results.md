@@ -11,4 +11,4 @@
 | 2026-09-23 03:42 | halfcheetah medium | RND from ckpt | 0 | 1 | [jdpyvouc](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/jdpyvouc) | retrain 82% | **15309** | **15575*** | 探索头 11035；`*` 中间值；约 27 min 终值；`D_on` 146M |
 | 2026-09-23 05:03 | halfcheetah medium | IOE from ckpt | 1 | 2 | [2hfz12w7](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/2hfz12w7) | retrain 55% | **15355** | **15433*** | 探索头 11565；`*` 中间值；`D_on` 146M |
 
-还没有 `eval_retrain` 终值。三份都在重训。公平同预算 ~40%：IOE s1 = **15306**，RND 当时 = 15189，噪声内持平。RND@66% 现为 15418。25% 时 IOE 的 13985 已爬回。三份 `D_on` npz 已齐，终值出来后再做 H3 buffer-swap。
+还没有 `eval_retrain` 终值。RND 约 27 min 收尾。同预算点：~40% IOE 15306 vs RND 15189；~55% IOE 15433 vs RND 15265。当前 RND@82% = 15575，IOE s1@55% = 15433，全预算 IOE@26% = 15187。仍在噪声带。三份 `D_on` 已齐。

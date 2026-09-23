@@ -18,8 +18,8 @@
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 27%** | **826** | — | 271k。28 次 eval 全非 0（max 889）。近 10 次均值 ~803。Q=128、IOE 0 NaN。rollout 窗口 414/500 非 0（max 1078） |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 27%** | **712** | — | 270k。28 次 eval 全非 0（max 912）。近 10 次均值 ~781。Q=137。rollout 窗口 436/500 非 0（max 1043） |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 36%** | **829** | — | 358k。36 次 eval 全非 0（max 915）。近 10 次均值 ~785。Q=135、IOE 0 NaN。rollout 窗口 432/500 非 0（max 1068） |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 36%** | **673** | — | 358k。36 次 eval 全非 0（max 1012）。近 10 次均值 ~852。Q=140。rollout 窗口 448/500 非 0（max 1069） |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -42,4 +42,4 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 
 修复（RND / IOE 共用，不改 IQL 超参）：`obs_clip=10`；IQL 遇到非有限 loss 跳过该步；rollout 动作 `nan_to_num`；IOE 对 \(\nabla_a Q\) **clamp 而不是置 0**，诊断用有限均值。脏 run 作废，从同一份 kitchen ckpt 重采。
 
-重采 27%（~270k）：Q 和 IOE 仍 0 NaN。IOE 最新剥削 eval **826**（28 次全非 0，max 889，近 10 次均值 ~803）；RND 最新 **712**（max 912，近 10 次均值 ~781）。主指标仍等重训。
+重采 36%（~358k）：Q 和 IOE 仍 0 NaN。IOE 最新剥削 eval **829**（36 次全非 0，max 915，近 10 次均值 ~785）；RND 最新 **673**（max 1012，近 10 次均值 ~852）。近窗 RND 更高。主指标仍等重训。

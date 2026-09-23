@@ -619,3 +619,19 @@ RND 进重训了。load 因写 buffer 冲到 22，不加卡。
 - IOE from scratch **86%** online。
 - 公平 IOE **68%** online，bonus=0。
 - 无 traceback。4/6/7 不碰。
+
+## 2026-09-23  第 61 轮
+
+- RND 重训 **9%**（175k，~237 it/s，ETA ~2.1 h）。`eval_retrain` 连续 17 次都是 **0**。halfcheetah 重训早期也会低，但不会连着 17 次 0。kitchen 的 \(D_{\mathrm{on}}\) 几乎全是零回报，50/50 混 \(D_{\mathrm{off}}\) 也还没把从零 IQL 拉起来。不能当下结论，但要盯着会不会整段重训都是 0。
+- IOE from scratch online **93%**，ETA ~13 min 进重训。
+- 公平 IOE online **74%**，bonus=0。
+- load ~13，不加卡。无 traceback。
+
+## 2026-09-23  第 62 轮
+
+用户问「在干嘛」。三份还在跑。load **20.36**，不加卡、不建环境、不 pip。4/6/7 不碰。无 traceback。
+
+- RND `n3tujtnd`：重训 **10%**（198k/2e6，~242 it/s，ETA ~2.1 h）。`eval_retrain` **22/22 = 0**。加载后 online eval 只留下 582，之后全 0。\(D_{\mathrm{on}}\) 仍是 423M。
+- IOE from scratch `fvtxwkpx`：online **94%**（937k，~77 it/s，ETA ~13 min）。IOE 统计仍 NaN。offline eval **92/100 非 0**（max **855**）；online eval 只有进 online 的第一点 **93.6**，之后 93 次 0。rollout 窗口 4/500 非 0（max 749）。还没有 \(D_{\mathrm{on}}\) npz。
+- 公平 IOE `fncvei39`：online **75%**（750k，ETA ~40 min）。`bonus=0`，`nonfinite_rate=0`，`ioe_pi_mean` 诊断仍 NaN。bonus hist 1/500 非 0（max 0.047）。加载 eval **732**，之后全 0。
+- 结论没变：kitchen 不是环境恒 0；上线后剥削 eval 掉 0 是三条共同的现象。RND 重训会不会整段 0 还要等终值。公平 IOE 这份实际是无加成探索，对照时要写清楚。

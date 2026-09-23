@@ -13,11 +13,11 @@
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M |
 | 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | **完成** | **15484** | **15402** | 探索头 12611；`D_on` 146M |
 | 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | **完成** | **15299** | **15537** | 探索头 12025；`D_on` 146M |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | **online 86%** | **0*** | — | IOE 统计仍 NaN |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | **online 94%** | **0*** | — | 937k/1e6，约 13 min 进重训；IOE 统计仍 NaN。offline eval 92/100 非 0（max 855）；online eval 仅首点 93.6，之后 93 次全 0 |
 | 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | **完成** | — | — | `runs/ckpts/D4RL_kitchen_mixed-v2_offline_s0.pt`（14M） |
-| 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **重训 0%** | **0** | **0*** | \(D_{\mathrm{on}}\) 423M / 1e6 步已写出；重训 10k 时 eval_retrain=0（从零 IQL，不能当下结论） |
+| 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **重训 10%** | **0** | **0*** | 198k/2e6；22 次 eval_retrain 都是 0。\(D_{\mathrm{on}}\) 423M。加载 eval 582，之后 online eval 全 0 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
-| 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **online 68%** | **0*** | — | bonus=0 |
+| 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **online 75%** | **0*** | — | 750k/1e6，ETA ~40 min；bonus=0（hist 1/500 非 0，max 0.047）。加载 eval 732，之后全 0 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -31,4 +31,6 @@
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
 
-kitchen mixed：不新建环境。RND `n3tujtnd` 已进最终重训，`D_on` 423M 已写出。重训起步 `eval_retrain=0`（从零 IQL，和 halfcheetah 早期低谷一样，不能当下结论）。另两份还在 online。主指标等重训终值。
+kitchen mixed：不新建环境、不加卡（load ~20）。RND 重训 10%，**22 次 `eval_retrain` 都是 0**（比 halfcheetah 早期低谷更干，还不是终值）。IOE from scratch 约 13 分钟后进重训。公平 IOE 仍是 bonus≡0 的无加成探索。主指标等终值。
+
+kitchen 上线后剥削 eval 掉 0 已经对齐三条曲线：from-scratch offline 还能到 855，一进 online 只剩首点 93.6；from-ckpt 只留下加载时的 582 / 732。探索 rollout 仍偶发非 0（RND 窗口 1/500 max 340；IOE-scratch 4/500 max 749；公平 IOE 1/500 max 407），所以不是环境恒 0。

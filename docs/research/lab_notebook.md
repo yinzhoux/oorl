@@ -610,3 +610,12 @@ load 一度到 21，不加卡。三份都在 online。
 - IOE from scratch **74%**。
 - 公平 IOE **55%**，bonus=0。
 - 还没有 `D_on` npz。无 traceback。
+
+## 2026-09-23  第 60 轮
+
+RND 进重训了。load 因写 buffer 冲到 22，不加卡。
+
+- RND `n3tujtnd`：**ooo final retrain 0%**（~229 it/s，ETA ~2.4 h）。`runs/buffers/D4RL_kitchen_mixed-v2_rnd_seed0.npz` 423M，size=1e6。重训 10k 时 `eval_retrain/score=0`，从零 IQL，不能当下结论。
+- IOE from scratch **86%** online。
+- 公平 IOE **68%** online，bonus=0。
+- 无 traceback。4/6/7 不碰。

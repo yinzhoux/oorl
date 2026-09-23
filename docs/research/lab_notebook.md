@@ -565,3 +565,12 @@ load 一度到 21，不加卡。三份都在 online。
 - 又把 `mu/pull/i_π/i_q` 也做了 `nan_to_num`，rsync 了；**没重启** 正在跑的三份。
 - 加载后 eval 掉 0 在 RND 和 IOE 上都有，不是 NaN 独有。可能是 50/50 混合零回报 \(D_{\mathrm{on}}\) 把剥削头拉崩，也可能 10 条 eval 命中太稀。等 `eval_retrain`。
 - 4/6/7 不碰。
+
+## 2026-09-23  第 55 轮
+
+三份健康。load ~14，不加卡，不重启。
+
+- RND **45%**，窗口 1/500 非 0。eval 加载后 44 次 0。
+- IOE from scratch **34%**，窗口 10/500 非 0，NaN 依旧。
+- 公平 IOE **18%**，仍 1/389 非 0，bonus=0 / nonfinite_rate=0。
+- 没有新结论。等 online 结束进重训。

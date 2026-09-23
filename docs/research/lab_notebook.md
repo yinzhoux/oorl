@@ -645,3 +645,5 @@ RND 进重训了。load 因写 buffer 冲到 22，不加卡。
 - wandb：三条 kitchen 的 `exploit/train/q1` / `critic_loss` / `actor_loss` 上线后都变 NaN。RND 重训的 `train/q1` **500/500 NaN**。`batch_mean_reward` 一直有限。`eval_retrain=0` 作废。
 - 已停 GPU0 `fvtxwkpx`，避免再写出一份脏 IOE buffer。GPU1/2 等代码同步后停掉重开。
 - 修复：`World.obs_clip=10`；IQL 非有限 loss 不回传；rollout 动作消毒；IOE unwrap compile、`exp` 先 clamp logit、\(\nabla_a Q\) clamp 到 \(\pm 10\)（不再把 Inf 置 0），诊断 `nanmean`。单测 31 过。不新建环境、不 pip。4/6/7 不碰。
+- 已停 GPU1/2 脏作业，脏 \(D_{\mathrm{on}}\) 挪到 `runs/buffers/poisoned/`。从同一 ckpt 重开：GPU0 IOE s1 `dkugp8mf`，GPU1 RND s0 `ty3cd6c9`。
+- 重采 1e4 步（已过旧崩点）：IOE `q1=182`、`ioe_pi` 有限、bonus 非 0、`nonfinite_rate=0`，加载 eval **725**，rollout max 756。RND 第二次 eval 仍是 **827**（旧 run 从第二次起全 0），rollout max 766。无 traceback。

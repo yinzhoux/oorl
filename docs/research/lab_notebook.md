@@ -238,3 +238,12 @@ SSH 恢复，磁盘安静（`bi=0`），三份都回到 ~92–99 it/s。不加�
 - RND from ckpt：retrain **52%**（1.05M/2e6）。`eval_retrain/score` **15265**（平台期 15.2–15.4k）。
 - IOE from ckpt s1：retrain **25%**（507k）。`eval_retrain/score` **13985**（从 13% 的 15032 回落）。
 - 上一拍「IOE 早期更好学」被打回：同约 25% 预算，RND@23% 是 15442，IOE@25% 是 13985。重训曲线噪声大，仍不能下 H2。
+
+## 2026-09-23  第 22 轮
+
+磁盘安静，load ~14。三份都在最终重训。三份 \(D_{\mathrm{on}}\) 都已落盘。不加第四卡。
+
+- IOE 全预算 s0：retrain **10%**（194k）。在线 `eval/score` **15368**。中间 `eval_retrain/score` **11857**（早期低谷，和 RND@14% 的 11050 同类）。`D_on` `ioe_seed0.npz` 146M。
+- RND from ckpt：retrain **66%**（1.32M）。`eval_retrain/score` **15418**。
+- IOE from ckpt s1：retrain **39%**（778k）。`eval_retrain/score` **15306**（从 25% 的 13985 爬回）。
+- 同约 40% 公平点：IOE 15306 vs RND 当时 15189，噪声内持平。25% 回落已恢复。等终值。

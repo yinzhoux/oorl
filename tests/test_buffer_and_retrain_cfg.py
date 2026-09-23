@@ -139,6 +139,39 @@ def test_analyze_ooo_buffers_tiny_npz(tmp_path):
     pair = payload["pairs"][0]
     assert pair["obs_mmd2"] > 0.0
     assert pair["act_mean_l2"] > 0.5
+    assert payload["summaries"][0]["action_nan_rows"] == 0
+    assert payload["summaries"][0]["action_first_nan_row"] == -1
+
+
+def test_analyze_ooo_buffers_reports_first_nan_action_row(tmp_path):
+    import json
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "analyze_ooo_buffers.py"
+    n = 20
+    act = np.zeros((n, 2), dtype=np.float32)
+    act[7] = np.nan
+    np.savez_compressed(
+        tmp_path / "poison.npz",
+        observations=np.zeros((n, 3), dtype=np.float32),
+        actions=act,
+        next_observations=np.zeros((n, 3), dtype=np.float32),
+        rewards=np.ones((n, 1), dtype=np.float32),
+        terminated=np.zeros((n, 1), dtype=np.float32),
+        truncated=np.ones((n, 1), dtype=np.float32),
+    )
+    out = tmp_path / "cmp.json"
+    subprocess.run(
+        ["python3", str(script), str(tmp_path / "poison.npz"), "--json", str(out)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    summary = json.loads(out.read_text())["summaries"][0]
+    assert summary["action_nan_rows"] == 1
+    assert summary["action_first_nan_row"] == 7
+    assert summary["obs_nan_rows"] == 0
 
 
 def test_setup_kitchen_ext_refuses_lightyear():

@@ -18,8 +18,8 @@
 | 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **作废** | **0** | **0*** | \(D_{\mathrm{on}}\) 99.5% 动作是 NaN（5116 步后全坏）。重训 Q 全 NaN，`eval_retrain=0` 不是任务失败 |
 | 2026-09-23 19:53 | kitchen mixed | IOE from ckpt | 1 | 2 | [mw46td1c](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/mw46td1c) | 作废 | — | — | 7 min 即 IOE NaN，已停 |
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
-| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **online 87%** | **898** | — | 866k。87 次 eval 全非 0（max **1106**）。近 10 次均值 ~958。Q=163、IOE 0 NaN。ETA ~30 min |
-| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **online 90%** | **952** | — | 900k。91 次 eval 全非 0（max 1060）。近 10 次均值 ~897。Q=162。ETA ~21 min |
+| 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **retrain 1%** | **812** | **0*** | online 已完成。101 次 eval 全非 0（max **1106**，近 10 次均值 886）。`D_on` 457M，**0/1e6 动作 NaN**。重训刚起步，第一点 0 是从零 IQL |
+| 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **retrain 6%** | **728** | **1073*** | online 已完成。101 次 eval 全非 0（max 1060，近 10 次均值 847）。`D_on` 457M，**0/1e6 动作 NaN**。重训 13 点：306, 0, 0, 505… **1073** |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -42,4 +42,10 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 
 修复（RND / IOE 共用，不改 IQL 超参）：`obs_clip=10`；IQL 遇到非有限 loss 跳过该步；rollout 动作 `nan_to_num`；IOE 对 \(\nabla_a Q\) **clamp 而不是置 0**，诊断用有限均值。脏 run 作废，从同一份 kitchen ckpt 重采。
 
-重采 87–90%（~880k）：Q 和 IOE 仍 0 NaN。IOE 最新剥削 eval **898**（87 次全非 0，max **1106**，近 10 次均值 ~958）；RND 最新 **952**（max 1060，近 10 次均值 ~897）。近窗 IOE 更高。RND 约 21 min 进重训。主指标仍等重训。
+`obs_clip=10` 重采已经写出干净 \(D_{\mathrm{on}}\)，对照成立：
+
+- 两份 buffer 都是 1e6 × 59 / 9，**动作 0 NaN**（旧脏 RND 从第 5116 步起 994884/1e6 行坏掉）。观测有限，奖励在 \([0,4]\)。
+- 探索者回合回报（不是主指标）：RND **665 ± 259**（2120/2223 非 0，max 1250）；IOE **645 ± 268**（2095/2223 非 0，max 1298）。接近，支持 H4。
+- 在线剥削头终窗：IOE 最后 **812**（101 次全非 0，max **1106**，近 10 次均值 886）；RND 最后 **728**（max 1060，近 10 次均值 847）。领先来回倒过，不当终值。
+- RND 重训 6% 已经不是脏 run 那种连着 0：13 点 `306, 0, 0, 505, 494, 411, 782, 816, 822, 858, 780, 931, **1073**`。中间两个 0 是从零 IQL 早期抖动。IOE 刚进重训，第一点 0，还要比。
+- 主指标仍等两份 `eval_retrain` 跑完。现在不能下 kitchen 上的 H2。

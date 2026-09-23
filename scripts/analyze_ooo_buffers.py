@@ -40,21 +40,37 @@ def episode_returns(rewards: np.ndarray, terminated: np.ndarray, truncated: np.n
     return np.asarray(out, dtype=np.float64)
 
 
+def _row_nan_stats(arr: np.ndarray) -> tuple[int, int]:
+    """Return (n_rows_with_any_nonfinite, first_such_row_or_-1)."""
+    flat = arr.reshape(arr.shape[0], -1)
+    bad = ~np.isfinite(flat).all(axis=1)
+    n_bad = int(bad.sum())
+    first = int(np.argmax(bad)) if n_bad else -1
+    return n_bad, first
+
+
 def summarize(name: str, d: dict[str, np.ndarray]) -> dict:
     obs = d["observations"].astype(np.float64)
     act = d["actions"].astype(np.float64)
     rew = d["rewards"].astype(np.float64).reshape(-1)
     rets = episode_returns(d["rewards"], d["terminated"], d["truncated"])
+    act_nan_rows, act_first_nan = _row_nan_stats(act)
+    obs_nan_rows, obs_first_nan = _row_nan_stats(obs)
+    act_finite = np.nan_to_num(act, nan=0.0, posinf=0.0, neginf=0.0)
     return {
         "name": name,
         "n": int(obs.shape[0]),
         "obs_dim": int(obs.shape[1]),
         "act_dim": int(act.shape[1]),
-        "reward_mean": float(rew.mean()),
-        "reward_std": float(rew.std()),
-        "action_l2_mean": float(np.linalg.norm(act, axis=1).mean()),
-        "action_std_mean": float(act.std(axis=0).mean()),
-        "obs_std_mean": float(obs.std(axis=0).mean()),
+        "reward_mean": float(np.nanmean(rew)),
+        "reward_std": float(np.nanstd(rew)),
+        "action_l2_mean": float(np.linalg.norm(act_finite, axis=1).mean()),
+        "action_std_mean": float(np.nanstd(act, axis=0).mean()),
+        "obs_std_mean": float(np.nanstd(obs, axis=0).mean()),
+        "action_nan_rows": act_nan_rows,
+        "action_first_nan_row": act_first_nan,
+        "obs_nan_rows": obs_nan_rows,
+        "obs_first_nan_row": obs_first_nan,
         "n_episodes": int(rets.size),
         "return_mean": float(rets.mean()) if rets.size else float("nan"),
         "return_std": float(rets.std()) if rets.size else float("nan"),
@@ -121,7 +137,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{s['name']}: n={s['n']} ret={s['return_mean']:.1f}±{s['return_std']:.1f} "
             f"p10={s['return_p10']:.1f} p90={s['return_p90']:.1f} "
-            f"r={s['reward_mean']:.4f} |a|={s['action_l2_mean']:.3f}"
+            f"r={s['reward_mean']:.4f} |a|={s['action_l2_mean']:.3f} "
+            f"act_nan_rows={s['action_nan_rows']} first={s['action_first_nan_row']}"
         )
     pairs = []
     for i in range(len(loaded)):

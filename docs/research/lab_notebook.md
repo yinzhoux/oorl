@@ -736,3 +736,11 @@ timer 提示还是旧作业，以重采为准。load ~15，不加卡。无 trace
 - IOE `dkugp8mf` online **87%**（866k，ETA ~30 min）。Q **0 NaN**。`nonfinite_rate=0`，bonus 最后 0.022。eval 87 次全非 0，最新 **898**，最高 **1106**。近 10 次均值 ~958。探索 eval 最后 815。rollout 窗口 **461/500 非 0**（max 1087）。
 - RND `ty3cd6c9` online **90%**（900k，ETA ~21 min）。Q **0 NaN**。eval 91 次全非 0，最新 **952**，最高 1060。近 10 次均值 ~897。探索 eval 最后 505。rollout 窗口 **471/500 非 0**（max 1250）。
 - 近窗 IOE 更高（958 vs 897）。下一轮应该能看到 RND 写 `D_on` 并进重训。
+
+## 2026-09-24  第 75 轮
+
+RND 已写出 \(D_{\mathrm{on}}\) 并进重训；IOE 也刚写完、刚起步。load ~15–19，不加卡。4/6/7 不碰。无 traceback。
+
+- RND `ty3cd6c9`：`runs/buffers/D4RL_kitchen_mixed-v2_rnd_seed0.npz` **457M**，1e6 步。**动作 0/1e6 NaN**（5116 前后 `|a|` 1.33 / 1.04）。回合 2223，回报 **665 ± 259**（2120 非 0，max 1250）。在线剥削头终值 **728**（101 次全非 0，max 1060，近 10 次 847）。重训 **6%**（128k/2e6）。`eval_retrain` 13 点：`306, 0, 0, 505, 494, 411, 782, 816, 822, 858, 780, 931, **1073**`。不是脏 run 那种连着 0。
+- IOE `dkugp8mf`：`runs/buffers/D4RL_kitchen_mixed-v2_ioe_seed1.npz` **457M**。**动作 0/1e6 NaN**。回合回报 **645 ± 268**（2095 非 0，max 1298）。在线剥削头终值 **812**（101 次全非 0，max **1106**，近 10 次 886）。Q / IOE 全程 0 NaN，`nonfinite_rate=0`。重训 **1%**，`eval_retrain` 只有第一点 **0**（从零 IQL）。
+- 对照脏 RND：994884/1e6 行动作 NaN，从第 5116 步起。这次 `obs_clip=10` 把 kitchen online 修成能采、能重训。主指标仍等两份重训跑完。

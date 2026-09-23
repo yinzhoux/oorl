@@ -13,8 +13,9 @@
 | 2026-09-23 11:23 | halfcheetah medium | RND from ckpt | 1 | 1 | [s8snek4a](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/s8snek4a) | **完成** | **15406** | **15548** | 探索头 10413；`D_on` 146M |
 | 2026-09-23 12:00 | halfcheetah medium | IOE from ckpt | 2 | 2 | [sbdvhm2z](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/sbdvhm2z) | **完成** | **15484** | **15402** | 探索头 12611；`D_on` 146M |
 | 2026-09-23 12:38 | halfcheetah medium | RND from ckpt | 2 | 3 | [q1f83zf6](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/q1f83zf6) | **完成** | **15299** | **15537** | 探索头 12025；`D_on` 146M |
-| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 71% | **826*** | — | 剥削头 live eval **不是 0**（181–826）；探索头这次 **0**；尚未 online |
-| 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | offline 63% | — | — | 现成 oorl；`--no-offline-bonus`；~270 it/s；ckpt 尚未写出 |
+| 2026-09-23 16:37 | kitchen mixed | IOE from scratch | 0 | 0 | [fvtxwkpx](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fvtxwkpx) | offline 92% | **556*** | — | 尚未 online；剥削头 eval 181–826 |
+| 2026-09-23 17:49 | kitchen mixed | shared offline IQL | 0 | 1 | wandb offline `nsj2itdb` | **完成** | — | — | `runs/ckpts/D4RL_kitchen_mixed-v2_offline_s0.pt`（14M） |
+| 2026-09-23 19:15 | kitchen mixed | RND from ckpt | 0 | 1 | [n3tujtnd](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n3tujtnd) | **online 2%** | **582*** | — | 加载后 eval 582 / explore 127。前 41 条 rollout：**7 条非 0**（250–764），34 条 0。不是历史那种全程 0 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -28,4 +29,4 @@
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
 
-kitchen mixed：不新建环境。IOE s0 仍在 offline 71%。剥削头 live eval **826**（环境路径不是 0）。探索头这一拍是 **0**（此前 89–134）。online 采集用探索头，进 online 后要看 `rollout/episode_return` 会不会仍是 0。共享头 63%，ckpt 未写。
+kitchen mixed：不新建环境。共享 offline 头已写出。RND s0 `n3tujtnd` 已进 **online**：`rollout/episode_return` 不是恒 0（前 41 局有 764/751/410 等，也有很多 0）。历史「online 一直 0」是环境 kwargs，已修。现在的 0 是探索头经常完不成目标，不是 env 再退回稀疏。IOE s0 还在 offline 92%，不是公平对照。

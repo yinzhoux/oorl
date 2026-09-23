@@ -524,3 +524,14 @@ HC 第二对收尾。不建环境，不 pip。
 - 当初「online 一直 0」有两层：kwargs 丢掉后的稀疏环境（已修），以及探索头本身回报为 0。第二层还没排除。进 online 后看 `rollout/episode_return`。
 - 共享头：offline **63%**（631k，~270 it/s，ETA ~23 min）。ckpt 未写。无 traceback。
 - load ~15。4/6/7 不碰。
+
+## 2026-09-23  第 51 轮
+
+共享 kitchen 头写完了。用现成 oorl 在 GPU1 起了 RND from ckpt。不建环境。
+
+- ckpt：`runs/ckpts/D4RL_kitchen_mixed-v2_offline_s0.pt`（14M，19:14）。pretrain 无 traceback。
+- kitchen RND s0 `n3tujtnd`：**已经 online**（2%，~98 it/s）。加载后双头 eval 582 / 127。
+- **online return 不是恒 0。** 前 41 条 `rollout/episode_return`：7 条非零（764、751、410、405、340、255、250），34 条 0，最长都是 450。wandb summary 最新一条是 0，所以只看 summary 会误判成「还是 0」。
+- 历史全程 0 是 env kwargs；现在 0 和几百交替，是探索头经常碰不到目标。环境修对了。
+- kitchen IOE s0 仍 offline **92%**（ETA ~13 min）。offline 带了 IOE bonus，不能跟这份 RND 比。后面再从同一 ckpt 起 IOE。
+- load 掉到 ~10 再回升。4/6/7 不碰。半人马终值不动。

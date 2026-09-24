@@ -865,3 +865,11 @@ RND 已写出 \(D_{\mathrm{on}}\) 并进重训；IOE 也刚写完、刚起步。
 - IOE s2 `3de4ppuu` online **45%**（447k，ETA ~1.8 h）。Q 120–186，**0 NaN**。`nonfinite_rate=0`，bonus 最后 0.070。eval 45 次全有限，最新 **1008**，最高 1042，近 10 次 **910**。rollout 窗口 **460/500 非 0**（max 1327）。
 - RND s1 `n0lqs61o` online **46%**（463k，ETA ~1.8 h）。Q 113–189，**0 NaN**。eval 47 次全有限，最新 850，最高 **979**，近 10 次 **849**。rollout 窗口 **446/500 非 0**（max 1070）。
 - 近窗 IOE 仍高（910 vs 849）。仍是在线剥削头，等 `eval_retrain`。
+
+## 2026-09-24  第 91 轮
+
+第二对健康。load **31**，不加卡。4/6/7 不碰。无 traceback。第一对终值不动。
+
+- IOE s2 `3de4ppuu` online **54%**（537k，ETA ~1.6 h）。Q 120–186，**0 NaN**。`nonfinite_rate=0`，bonus 最后 0.077。eval 54 次全有限，最新 806，最高 1042，近 10 次 **880**。rollout 窗口 **464/500 非 0**（max 1327）。
+- RND s1 `n0lqs61o` online **56%**（556k，ETA ~1.4 h）。Q 113–189，**0 NaN**。eval 56 次全有限，最新 **942**，最高 **981**，近 10 次 **871**。rollout 窗口 **449/500 非 0**（max 1070）。
+- 近窗打平（880 vs 871）。最新点 RND 更高。仍等 `eval_retrain`。

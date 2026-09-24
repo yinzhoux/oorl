@@ -20,8 +20,8 @@
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
 | 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **完成** | **834** | **819** | 200 点。近 10 次 **950** / 近 20 次 **998**，最高 **1209**。最后三点 934, 910, **819** 是回落。`D_on` 457M，0 NaN |
 | 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **完成** | **874** | **877** | 200 点。近 10 次 **997** / 近 20 次 **983**，最高 **1272**。最后两点 895, **877** 是回落。`D_on` 457M，0 NaN |
-| 2026-09-24 06:01 | kitchen mixed | IOE from ckpt | 2 | 0 | [3de4ppuu](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/3de4ppuu) | **online 45%** | **1008** | — | 45 次 eval 全有限，近 10 次 **910**，最高 **1042**。Q 120–186，0 NaN。`nonfinite_rate=0`。rollout 460/500 非 0 |
-| 2026-09-24 06:01 | kitchen mixed | RND from ckpt | 1 | 1 | [n0lqs61o](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n0lqs61o) | **online 46%** | **850** | — | 47 次 eval 全有限，近 10 次 **849**，最高 **979**。Q 113–189，0 NaN。rollout 446/500 非 0 |
+| 2026-09-24 06:01 | kitchen mixed | IOE from ckpt | 2 | 0 | [3de4ppuu](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/3de4ppuu) | **online 54%** | **806** | — | 54 次 eval 全有限，近 10 次 **880**，最高 **1042**。Q 120–186，0 NaN。`nonfinite_rate=0`。rollout 464/500 非 0 |
+| 2026-09-24 06:01 | kitchen mixed | RND from ckpt | 1 | 1 | [n0lqs61o](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n0lqs61o) | **online 56%** | **942** | — | 56 次 eval 全有限，近 10 次 **871**，最高 **981**。Q 113–189，0 NaN。rollout 449/500 非 0 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -62,4 +62,4 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - **RND 终值**：最后一点 **877**（200/200）。近 10 次 **997**，近 20 次 **983**，最高 **1272**。最后 15 点里多数仍在 1000–1080，末尾 895 / 877 是回落。
 - **IOE 终值**：最后一点 **819**（200/200）。近 10 次 **950**，近 20 次 **998**，最高 **1209**。最后 15 点里也有 1092 / 1087，末尾 934 / 910 / 819 是回落。
 - 按最后一点 RND 高 58；按近 20 次 IOE 高 15。都小于厨房评估噪声。第一对 seed **不支持 H2**。
-- 第二对 online **45–46%**：IOE s2 最新 **1008**（45 次全有限，近 10 次 **910**，最高 1042）；RND s1 最新 **850**（47 次全有限，近 10 次 **849**，最高 979）。Q / IOE 0 NaN。主指标仍等重训。
+- 第二对 online **54–56%**：IOE s2 最新 806（54 次全有限，近 10 次 **880**，最高 1042）；RND s1 最新 **942**（56 次全有限，近 10 次 **871**，最高 981）。近窗几乎打平。Q / IOE 0 NaN。主指标仍等重训。

@@ -220,7 +220,9 @@ Active offline RL（AAAI 2025 等）采的是表征 ensemble 的不确定区域�
 
 \(\mathcal{A}_{\mathrm{ext}}\) 的 `data_schedule: natural` 是步级 \(\rho_{\mathrm{off}}=|D_{\mathrm{off}}|/(|D_{\mathrm{off}}|+|D_{\mathrm{on}})\)，终值 **0.135 / 0.865**，不是 yaml 里那个没用上的 0.5。厨房的 \(J\) 近似 \(\mathbb{E}[\sum_t n(s_t)]\)。
 
-线上 MK 后占 \(D_{\mathrm{on}}\) 的 54–61% 步，线下只占 15%。natural 下 MK 态上 **96%** 的梯度来自线上自己的 n=2，\(P(n\ge 3\mid\mathrm{MK})\) 从线下 26.8% 被冲到 11–20%。要让 MK 上一半一半，线上只能占 batch 的 0.20–0.22。不改日程。
+线上 MK 后占 \(D_{\mathrm{on}}\) 的 54–61% 步，线下只占 15%。natural 下 MK 态上 **96%** 的梯度来自线上自己的 n=2，\(P(n\ge 3\mid\mathrm{MK})\) 从线下 26.8% 被冲到 11–20%。要让 MK 上一半一半，线上只能占 batch 的 0.20–0.22。四条 run 的 `train/offline_ratio` 各 500 点全是 0.1354。用终值 \(f_{\mathrm{on}}=0.57\) 会把「份额过半」估在 4.2 万步；真实前缀里早期 \(f_{\mathrm{on}}\) 只有 0.05–0.22，份额过半要 **9–12 万**。但混合 \(P(n\ge 3\mid\mathrm{MK})\) 在 **0.26–1.7 万**步就掉到线下以下（早期线上 MK 的 p3≈0），25–50 万步槽底 8–13%，终值才回到 11–20%。在线 88–91% 的剥削更新、加上 2e6 冻结重训，都在冲淡后的 MK 上。不改日程。
+
+这正好是 Hybrid RL / RLPD 写过的失败模式。Song et al. (ICLR 2023, *Hybrid RL*) 要求每次更新都留住**不可消失**的线下份额，否则会忘掉支撑好策略的 \(\nu\)；Ball et al. (ICML 2023, RLPD) 的默认是 50/50 symmetric sampling，100% 线上不是 RLPD。厨房 natural 终值线下只有 13.5%，MK 切片上只剩约 4%。连 50/50 在 MK 上仍有 78–80% 来自线上（第 136 轮）。不改 \(\mathcal{A}_{\mathrm{ext}}\)。
 
 | 数据 | 下炉 | 电灯 |
 |------|------|------|

@@ -160,10 +160,97 @@ IOE 的主张：在解耦之后，探索的正当目标是**数据对固定剥�
 
 ---
 
-## 7. 已知缺口
+## 7. 已知缺口（实验前）
 
 - \(f=Q(s,\mu(s))\) 在 \(Q\) 严重外推时偏；IQL 本身悲观不足。
 - 闭式式忽略 `clamp` 边界与高阶（\(Q\) 更新改变未来 \(w\)）。
 - 负影响转移对校正 \(Q\) 仍可能有用；主方法默认不专门采集它们。
-- 尚未在 D4RL 全预算上验证 H2–H4（见实验协议）。
-- H3 需要采集时 `--train.save-online-buffer`；没有 npz 就无法交换数据。
+- H3 需要采集时 `--train.save-online-buffer`。
+
+---
+
+## 8. 全预算之后：H2 为什么失败
+
+数字见 [results.md](results.md)。这里只把公式、文献和厨房占用对上。H1 单测仍成立；H2 在 halfcheetah medium 与 kitchen mixed 上都不成立；H4 成立。
+
+### 8.1 两个任务都不满足 H2 写的前提
+
+H2 原文指望「离线数据缺高优势动作」时拉开。实际跑的两份数据都不是这种：
+
+- **halfcheetah medium**：单模态运动。六份 \(D_{\mathrm{on}}\) 的 obs MMD² 都在 \(10^{-4}\)，方法和 seed 分不开。
+- **kitchen mixed**：D4RL 明文写的是拼接题，不是「没见过物体」。Fu et al. (2020) / Gupta et al. (2019, *Relay Policy Learning*)：mixed「没有任何一条演示走完全程，每条只完成不同的子任务，智能体必须把子轨迹拼起来」。Minari mixed-v2 同样：621 回合、156560 步，四个目标物体都在数据里，只是从未按顺序做完四个。我们重算占用：下炉 33.6%、电灯 14.7%、43% 回合到过 3 任务、**0** 个到 4。缺的是串联，不是物体。
+
+OOO 原文（Sobol Mark et al., arXiv:2310.08558）自己做「更难探索」时，是把 **目标附近的转移从 \(D_{\mathrm{off}}\) 删掉**（antmaze-goal-missing、maze2d-missing-data）。那才是 H2 的设定。kitchen mixed / HC medium 不是。
+
+### 8.2 影响函数打分的是已经在 support 上的 \(z\)
+
+Hampel (1974) / Koh & Liang (2017) 的 \(I(z)\) 是：给**已经出现在经验分布里**的 \(z\) 加无穷小权重，\(\theta\) 怎么动。Hu et al. (2025, *Snapshot of Influence*, NeurIPS) 的 IIF 也是对**当前 rollout buffer** 做 TracIn，再把负影响滤掉。他们写得很清楚：在线 RL 里一条经验既更新 \(\theta\)，也塑造以后采什么；但他们仍然只在已经采到的记录上归因。
+
+OOO 的因果约束不许凭空插入没交互到的转移。于是
+
+\[
+I_\pi(s,a)=w(s,a)\,(a-\mu(s))\cdot\nabla_a Q(s,\mu(s))
+\]
+
+只在 \(\pi_{\mathrm{exp}}\) **当前占用到的** \(s\) 上有采集含义。厨房电灯的线上 p10 仍停在休息位 0.64–0.68（线下 p10 是 0.01）：那些会把电灯推进 0.3 球的 \((s,a)\) 根本不在 batch 里，\(I_\pi\) 没有机会给它们打分。
+
+把 IIF **翻成采集奖励**，不是同一个泛函的合法逆：过滤假定 support 已经盖住好/坏两种 \(z\)；采集必须先到达那些 \(z\)。一阶式给不了「走 30 步去开灯」的计划。Gupta 的 kitchen 正是为分层、目标条件、固定窗低层策略设计的。
+
+### 8.3 局部一阶 + AWR 权重会强化当前模态
+
+在当前 \(\mu\) 处对 \((a-\mu)\) 线性化。IQL 的 expectile / AWR 权重 \(w=\exp(\beta(Q-V))\) 对外推动作给低 \(Q\)、因而低 \(w\)。从休息位伸手去拧下炉的那串 \(a\) 对当前 \(\mu\) 是 OOD，\(I_\pi\approx 0\)。反过来，已经停在微波炉+水壶的状态上，小的、与 \(\nabla_a Q\) 同向的 \((a-\mu)\) 给出正的 \(I_\pi\)，于是继续采这两个物体。
+
+这是影响函数的标准局部化（方法文第 6 节已经写了），不是实现 bug：两次 kitchen IOE 的 `ioe_bonus_mean` 约 0.094 / 0.100，全程有限、约 98% 为正。H1 可以过（冻结 \(Q\) 上一步 AWR 的排序），H2 仍可以输（全预算重训）。
+
+Basu et al. (ICLR 2021) 说明深度网上一阶影响本身就脆；Koh & Liang (NeurIPS 2019) 说明**成组**加点会高估影响。我们一次加进去约 \(10^6\) 条几乎相同的两任务转移，局部 \(\tilde I\) 更不能代表从零重训 2e6 步的 \(\Delta J\)。
+
+### 8.4 RND 也采不到稀有物体，机制不同、占用一样
+
+Burda et al. (2018) 的 RND 奖的是随机嵌入里 \(s\) 的预测误差。厨房里没碰到的物体 qpos 标准差可以到 \(10^{-6}\)（也是当初 obs-norm 炸 NaN 的根因）。休息位的电灯 / 下炉在 \(D_{\mathrm{off}}\) 和 \(D_{\mathrm{on}}\) 里都是「已经见过」的常量维；微波炉和水壶一动，嵌入新奇性就被这两维占满。所以 RND 同样不会去拧灯。
+
+OOO 原文在 kitchen 上把 RND 系数加到 **10**、在线步数 **4e6**（我们协议是系数 0.5、1e6，不能为了追他们的表改 \(\mathcal{A}_{\mathrm{ext}}\)）。他们把 kitchen 当成覆盖问题。我们的占用说明：物体不是没覆盖，是线上把线下已有的稀有物体冲淡了。
+
+Active offline RL（AAAI 2025 等）采的是表征 ensemble 的不确定区域，同样只在已访问状态上估不确定度。DOE-finetune（Wagenmaker et al., NeurIPS 2023）从 \(D_{\mathrm{off}}\) **先设计一条**采集策略，去补稀疏化 MDP 的洞——这更接近 kitchen 真正缺的东西，而且不是逐步近视的 \(I_\pi\)。
+
+### 8.5 50/50 混合是试验设计问题，不是「再采一点总有好处」
+
+\(\mathcal{A}_{\mathrm{ext}}\) 的 natural 日程是 \(\alpha=1/2\) 的 batch 混合。厨房的 \(J\) 近似 \(\mathbb{E}[\sum_t n(s_t)]\)，\(n\) 是进入 0.3 球的目标个数。对这个 \(J\)，四个目标指示的占用就是充分统计。
+
+| 数据 | 下炉 | 电灯 |
+|------|------|------|
+| \(D_{\mathrm{off}}\) | 33.6% | 14.7% |
+| \(D_{\mathrm{on}}\) 四条 | 7–10% | 2–5% |
+| 50/50 mix | 20–22% | 8–10% |
+
+多采线上数据会把拼接所需的稀有任务冲淡。\(I_\pi\) 没有混合权重那一项。若把占用 \(\rho=(1-\alpha)\rho_{\mathrm{off}}+\alpha\rho_{\mathrm{on}}\) 对添加 \(z\) 做 Gâteaux 导数，应有
+
+\[
+\delta J[z]\;\propto\; I_{\mathrm{local}}(z;\theta(\rho))-\lambda\,\rho(z),
+\]
+
+第二项是「这种 \(z\) 在混合里已经太多则少采」。`ioe_rnd` 用 RND 当递减覆盖代理，厨房上这个代理是错的（见 8.4）。
+
+### 8.6 H2 应改写；下一方法要满足的条件
+
+**改写后的 H2**：只在「\(D_{\mathrm{off}}\) 被明确挖掉高价值区域」的任务上期待 IOE \(\ge\) RND（OOO 原文的 goal-missing maze、截断 Adroit）。kitchen mixed 与 HC medium 上打平，不再当作反驳「影响是正当目标」，只说明**当前闭式 \(I_\pi\) 当采集奖励**推不动 support。
+
+不改 \(\mathcal{A}_{\mathrm{ext}}\) 的下一代理，至少要同时满足：
+
+1. **在 support 外仍有信号**：分数必须能从 \(D_{\mathrm{off}}\) 的目标占用反推「现在缺哪一类 \(z\)」，而不能只依赖当前 batch 上的 \(\nabla_a Q(s,\mu)\)。
+2. **带混合权重**：同类 \(z\) 在 \(\rho_{\mathrm{on}}\) 里已经多于 \(\rho_{\mathrm{off}}\) 时，分数应变负或变小。
+3. **承认一阶只局部有效**：H1 继续管一步 AWR；全预算 \(J\) 要用占用或从零重训来验，不能再用 \(\tilde I\) 均值当成功标准。
+
+一个仍闭式、可先做 CPU 假说的方向：令 \(g(s)\in\{0,1\}^4\) 为四个厨房目标是否在球内，\(\hat u_{\mathrm{off}},\hat u_{\mathrm{on}}\) 为经验频率，
+
+\[
+I_{\mathrm{mix}}(s,a)=I_\pi(s,a)\cdot \max\bigl(0,\,\hat u_{\mathrm{off}}(g(s))-\hat u_{\mathrm{on}}(g(s))\bigr).
+\]
+
+这不是新奇性启发式，而是把 \(\delta J[z]\) 的第二项换成可观测的目标占用差。没在 GPU 上跑之前，只当假说。
+
+### 8.7 这轮不加的实验
+
+- 厨房第三对 seed：预期仍是两任务塌缩，改变不了 8.2–8.5。
+- 再铺半人马：H2 已在三个窗上失败。
+- 独立 H3 重训：in-loop `eval_retrain` 已经是同一 \(\mathcal{A}_{\mathrm{ext}}\) 换 \(D_{\mathrm{on}}\)。
+- 只改 \(I_\pi\) 的 clamp / RMS、不动 support 或混合项：解决不了「休息位上没有可打分的 \(z\)」。

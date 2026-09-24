@@ -216,11 +216,11 @@ OOO 原文在 kitchen 上把 RND 系数加到 **10**、在线步数 **4e6**（�
 
 Active offline RL（AAAI 2025 等）采的是表征 ensemble 的不确定区域，同样只在已访问状态上估不确定度。DOE-finetune（Wagenmaker et al., NeurIPS 2023）从 \(D_{\mathrm{off}}\) **先设计一条**采集策略，去补稀疏化 MDP 的洞——这更接近 kitchen 真正缺的东西，而且不是逐步近视的 \(I_\pi\)。
 
-### 8.5 50/50 混合是试验设计问题，不是「再采一点总有好处」
+### 8.5 natural 混合是试验设计问题，不是「再采一点总有好处」
 
-\(\mathcal{A}_{\mathrm{ext}}\) 的 natural 日程是 \(\alpha=1/2\) 的 **步级** batch 混合。厨房的 \(J\) 近似 \(\mathbb{E}[\sum_t n(s_t)]\)，\(n\) 是进入 0.3 球的目标个数。对这个 \(J\)，四个目标指示的占用就是充分统计。
+\(\mathcal{A}_{\mathrm{ext}}\) 的 `data_schedule: natural` 是步级 \(\rho_{\mathrm{off}}=|D_{\mathrm{off}}|/(|D_{\mathrm{off}}|+|D_{\mathrm{on}})\)，终值 **0.135 / 0.865**，不是 yaml 里那个没用上的 0.5。厨房的 \(J\) 近似 \(\mathbb{E}[\sum_t n(s_t)]\)。
 
-α=1/2 不是 MK 条件上的 1/2。线上 MK 后占 \(D_{\mathrm{on}}\) 的 54–61% 步（停 364 步），线下只占 15%（154 步）。混合后 MK 态上 **78–80%** 的梯度来自线上自己的 n=2，\(P(n\ge 3\mid\mathrm{MK})\) 从线下 26.8% 被冲到 14–21%。后段 p3 涨了也救不了整库混合。
+线上 MK 后占 \(D_{\mathrm{on}}\) 的 54–61% 步，线下只占 15%。natural 下 MK 态上 **96%** 的梯度来自线上自己的 n=2，\(P(n\ge 3\mid\mathrm{MK})\) 从线下 26.8% 被冲到 11–20%。要让 MK 上一半一半，线上只能占 batch 的 0.20–0.22。不改日程。
 
 | 数据 | 下炉 | 电灯 |
 |------|------|------|

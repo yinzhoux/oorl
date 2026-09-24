@@ -20,8 +20,8 @@
 | 2026-09-23 20:03 | kitchen mixed | IOE from ckpt | 1 | 2 | [fncvei39](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/fncvei39) | **作废** | **0*** | — | sanitizer 把 bonus 置 0；和 RND 一样，上线后 Q 也 NaN |
 | 2026-09-23 23:00 | kitchen mixed | IOE from ckpt | 1 | 0 | [dkugp8mf](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/dkugp8mf) | **完成** | **834** | **819** | 200 点。近 10 次 **950** / 近 20 次 **998**，最高 **1209**。最后三点 934, 910, **819** 是回落。`D_on` 457M，0 NaN |
 | 2026-09-23 23:00 | kitchen mixed | RND from ckpt | 0 | 1 | [ty3cd6c9](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/ty3cd6c9) | **完成** | **874** | **877** | 200 点。近 10 次 **997** / 近 20 次 **983**，最高 **1272**。最后两点 895, **877** 是回落。`D_on` 457M，0 NaN |
-| 2026-09-24 06:01 | kitchen mixed | IOE from ckpt | 2 | 0 | [3de4ppuu](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/3de4ppuu) | **retrain 62%** | **1085** | 爬升中 | `eval_retrain` 124 点，最新 **1259**，近 10 次 **1192**，近 20 次 **1162**，最高 **1324**（119/124 非 0）。`train/q1`~178，`nonfinite_rate=0` |
-| 2026-09-24 06:01 | kitchen mixed | RND from ckpt | 1 | 1 | [n0lqs61o](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n0lqs61o) | **retrain 68%** | **1072** | 爬升中 | `eval_retrain` 137 点，最新 **1089**，近 10 次 **1098**，近 20 次 **1094**，最高 **1335**（134/137 非 0）。`train/q1`~174 |
+| 2026-09-24 06:01 | kitchen mixed | IOE from ckpt | 2 | 0 | [3de4ppuu](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/3de4ppuu) | **retrain 74%** | **1085** | 爬升中 | `eval_retrain` 148 点，最新 **1094**，近 10 次 **1125**，近 20 次 **1148**，最高 **1324**（143/148 非 0）。`train/q1`~178，`nonfinite_rate=0` |
+| 2026-09-24 06:01 | kitchen mixed | RND from ckpt | 1 | 1 | [n0lqs61o](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/n0lqs61o) | **retrain 81%** | **1072** | 爬升中 | `eval_retrain` 161 点，最新 **897**，近 10 次 **1067**，近 20 次 **1068**，最高 **1335**（158/161 非 0）。`train/q1`~162 |
 
 ## 公平对照（同一份 offline 头，同一 \(B\)，同一 \(\mathcal{A}_{\mathrm{ext}}\)）
 
@@ -66,6 +66,6 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 - IOE s2 `ioe_seed2.npz`：观测 [-10.6, 13.6]，奖励 \([0,4]\)。探索者回合 **675 ± 281**（2120/2223 非 0，max 1327）。5116 前后 `|a|` 1.28 / 1.03。
 - RND s1 `rnd_seed1.npz`：探索者回合 **648 ± 284**（2084/2223 非 0，max 1335）。5116 前后 `|a|` 1.53 / 1.07。
 - 在线剥削头终窗：IOE **1085**（101 次全有限，近 10 次 **1000**，最高 1096）；RND **1072**（近 10 次 933，最高 1072）。不当终值。
-- IOE 重训 **62%**（1.24M/2e6）。`eval_retrain` 124 点，最新 **1259**，近 10 次 **1192**，近 20 次 **1162**，最高 **1324**（119/124 非 0）。`train/q1`~178，`nonfinite_rate` 全程 0。
-- RND 重训 **68%**（1.37M/2e6）。`eval_retrain` 137 点，最新 **1089**，近 10 次 **1098**，近 20 次 **1094**，最高 **1335**（134/137 非 0）。`train/q1`~174。
-- 近 20 次 IOE 1162 vs RND 1094。RND 后半段更贴 1090。进度仍不对齐，**还不能比 H2**。大约 55–60 min 写完终值。
+- IOE 重训 **74%**（1.49M/2e6）。`eval_retrain` 148 点，最新 **1094**，近 10 次 **1125**，近 20 次 **1148**，最高 **1324**（143/148 非 0）。`train/q1`~178，`nonfinite_rate` 全程 0。
+- RND 重训 **81%**（1.62M/2e6）。`eval_retrain` 161 点，最新 **897**（回落），近 10 次 **1067**，近 20 次 **1068**，最高 **1335**（158/161 非 0）。`train/q1`~162。
+- 近 20 次 IOE 1148 vs RND 1068。RND 最新 897 和第一对末尾回落同类，Q 仍有限。**还不能比 H2**。RND 大约 29 min、IOE 大约 46 min 写完。

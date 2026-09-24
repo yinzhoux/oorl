@@ -897,3 +897,11 @@ RND 已写出 \(D_{\mathrm{on}}\) 并进重训；IOE 也刚写完、刚起步。
 - IOE s2 `3de4ppuu` online **80%**（801k，ETA ~40 min）。Q 120–186，**0 NaN**。`nonfinite_rate=0`，bonus 最后 0.172。eval 81 次全有限，最新也是最高 **1056**，近 10 次 **961**。rollout 窗口 **468/500 非 0**（max 1321）。
 - RND s1 `n0lqs61o` online **83%**（828k，ETA ~32 min）。Q 113–189，**0 NaN**。eval 83 次全有限，最新 779，最高 1036，近 10 次 **860**。rollout 窗口 **461/500 非 0**（max 1304）。
 - 近窗 IOE 更高（961 vs 860）。下一拍 RND 应该先写 `D_on`。
+
+## 2026-09-24  第 95 轮
+
+第二对健康。load **21**，不加卡。4/6/7 不碰。无 traceback。还没有新 `D_on`。第一对终值不动。
+
+- IOE s2 `3de4ppuu` online **88%**（880k，ETA ~27 min）。Q 120–186，**0 NaN**。`nonfinite_rate=0`，bonus 最后 0.116。eval 89 次全有限，最新 957，最高 **1096**，近 10 次 **1006**。rollout 窗口 **469/500 非 0**（max 1321）。
+- RND s1 `n0lqs61o` online **92%**（915k，ETA ~16 min）。Q 113–189，**0 NaN**。eval 92 次全有限，最新 934，最高 1036，近 10 次 **865**。rollout 窗口 **464/500 非 0**（max 1304）。
+- 近窗 IOE 更高（1006 vs 865）。下一拍应该能看到 RND 写 `D_on` 并进重训。

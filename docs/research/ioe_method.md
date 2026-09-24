@@ -243,10 +243,10 @@ Active offline RL（AAAI 2025 等）采的是表征 ensemble 的不确定区域�
 一个仍闭式、可先做 CPU 假说的方向：令 \(g(s)\in\{0,1\}^4\) 为四个厨房目标是否在球内，\(\hat u_{\mathrm{off}},\hat u_{\mathrm{on}}\) 为经验频率，
 
 \[
-I_{\mathrm{mix}}(s,a)=I_\pi(s,a)\cdot \max\bigl(0,\,\hat u_{\mathrm{off}}(g(s))-\hat u_{\mathrm{on}}(g(s))\bigr).
+I_{\mathrm{mix}}(s,a)=I_\pi(s,a)\cdot \sum_{i=1}^{4}\max\bigl(0,\,\hat u_{\mathrm{off},i}-\hat u_{\mathrm{on},i}\bigr)\,g_i(s).
 \]
 
-这不是新奇性启发式，而是把 \(\delta J[z]\) 的第二项换成可观测的目标占用差。没在 GPU 上跑之前，只当假说。
+这不是新奇性启发式，而是把 \(\delta J[z]\) 的第二项换成可观测的目标占用差。CPU 已在四份公平 \(D_{\mathrm{on}}\) 上算过（见 results）：只微波炉+水壶的步线下 11.2%、线上 42–50%，混合项为 0；下炉 / 电灯权重 0.24–0.27 / 0.10–0.13。还没改训练入口。
 
 ### 8.7 这轮不加的实验
 

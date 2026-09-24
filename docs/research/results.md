@@ -35,6 +35,8 @@
 
 from-ckpt 均值：RND n=3 为 **15502**，IOE n=2 为 **15399**（Δ103）。seed 间 RND 本身就有 128 的跨度。H2 在 halfcheetah medium 上不成立。探索头 10–13k，剥削重训 15.3–15.5k，H4 成立。全预算 IOE s0 **15529** 不能直接比。
 
+半人马六份 \(D_{\mathrm{on}}\) 都是 1e6、动作 0 NaN。探索者回合大约 9.7k–10.3k。obs MMD² 全在 \(10^{-4}\) 量级（有的无偏估计略负），方法间和 seed 间分不开。和厨房一样：IOE 与 RND 采到的数据几乎一样。
+
 ### kitchen mixed from-ckpt（`obs_clip=10`，同一份 offline 头）
 
 | 方法 | seed | `eval_retrain` 最后一点 | 近 10 次 | 近 20 次 | 最高 | 在线剥削头 | 探索头 |

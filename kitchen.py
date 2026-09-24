@@ -127,6 +127,51 @@ def kitchen_goal_from_flat(obs, task: str) -> np.ndarray:
     return arr[..., idx + _FLAT_QPOS_OFFSET]
 
 
+# Unused-object rest distances on mixed-v2 (CPU occupancy of D_off / D_on).
+KITCHEN_REST_DIST: dict[str, float] = {
+    "bottom burner": 0.88,
+    "light switch": 0.69,
+}
+
+
+def kitchen_goal_distance(obs, task: str) -> np.ndarray:
+    """L2 from the named object qpos to its kitchen goal. ``obs`` is flat 59-d."""
+    delta = kitchen_goal_from_flat(obs, task) - OBS_ELEMENT_GOALS[task]
+    return np.linalg.norm(np.asarray(delta, dtype=np.float64), axis=-1)
+
+
+def kitchen_rest_gap(obs, task: str) -> np.ndarray:
+    """How much closer than the unused rest pose. Zero at rest; large in-ball."""
+    if task not in KITCHEN_REST_DIST:
+        raise KeyError(f"no rest distance for {task}")
+    return np.maximum(0.0, KITCHEN_REST_DIST[task] - kitchen_goal_distance(obs, task))
+
+
+def kitchen_imix_weight(
+    obs,
+    deficits: Mapping[str, float],
+    *,
+    thresh: float = BONUS_THRESH,
+) -> np.ndarray:
+    """``sum_i deficit_i * 1[object i in the thresh ball]``. Zero on approach."""
+    w = np.zeros(np.asarray(obs).shape[:-1], dtype=np.float64)
+    for name, delta in deficits.items():
+        if not delta:
+            continue
+        w = w + float(delta) * (kitchen_goal_distance(obs, name) < thresh).astype(np.float64)
+    return w
+
+
+def kitchen_irest_weight(obs, deficits: Mapping[str, float]) -> np.ndarray:
+    """``sum_i deficit_i * max(0, d_rest_i - d_i)``. Fires on the way to the ball."""
+    w = np.zeros(np.asarray(obs).shape[:-1], dtype=np.float64)
+    for name, delta in deficits.items():
+        if not delta:
+            continue
+        w = w + float(delta) * kitchen_rest_gap(obs, name)
+    return w
+
+
 def kitchen_persistent_n(
     obs,
     tasks: Sequence[str] | None = None,

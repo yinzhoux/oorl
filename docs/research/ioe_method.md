@@ -262,7 +262,13 @@ I_{\mathrm{mix}}(s,a)=I_\pi(s,a)\cdot \sum_{i=1}^{4}\delta_i\,g_i(s).
 I_{\mathrm{pot}}(s,a)=I_\pi(s,a)\cdot \sum_{i=1}^{4}\delta_i\,\mathrm{relu}\bigl(d_i(s)-d_i(s')\bigr).
 \]
 
-同一 627 步上 \(I_{\mathrm{pot}}\) 的势权重 **100%** 为正。休息位上的微小抖动也会冒正值，训练前要把步长阈值或 \(d_{\mathrm{rest}}-d_i\) 势垒写死。还没改训练入口。
+同一 627 步上 \(I_{\mathrm{pot}}\) 的势权重 **100%** 为正。休息位上 \(\varepsilon=10^{-4}\) 的一步下降线上有 1.6–3.2% 假阳性。更好的势垒不看一步、看离休息位多远：
+
+\[
+I_{\mathrm{rest}}(s,a)=I_\pi(s,a)\cdot \sum_{i}\delta_i\,\max\bigl(0,\,d_{\mathrm{rest},i}-d_i(s)\bigr).
+\]
+
+锁 MK 之后电灯 \(d_{\mathrm{rest}}=0.69\)：线下接到电灯的回合 \(\mathbb{E}[I_{\mathrm{rest}}\text{ 势}]=0.238\)，没接到的回合 **精确 0**；线上没接到的回合只有 0.009–0.014。`kitchen.kitchen_irest_weight` 已单测，还没接到 \(\pi_{\mathrm{exp}}\)。
 
 ### 8.7 这轮不加的实验
 

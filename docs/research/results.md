@@ -234,3 +234,12 @@ kitchen mixed 上一轮 online **数值崩坏，不能当对照**。根因不是
 | 线上四条 | 抖动很多，真接到的回合里 1.4k–4.8k | 2–11% | 0.12–0.14 |
 
 线下每一段真正去拧灯的接近，\(I_{\mathrm{mix}}\) 都是 0；只有已经进 0.3 球才给 0.11。线上进不了球，这个因子永远打不着接近段。若改成 \(I_{\mathrm{pot}}\propto\sum_i\delta_i\,\mathrm{relu}(-\Delta d_i)\)，同一 627 步上 **100%** 为正。还没改训练入口。
+
+一步距离下降在休息位会抖。锁 MK 之后，电灯 \(d_{\mathrm{rest}}=0.69\)：
+
+| | \(\mathbb{E}[\mathrm{relu}(-\Delta d)]\) 接到电灯 / 没接到 | \(\mathbb{E}[\max(0,0.69-d)]\) 接到 / 没接到 | \(\mathrm{relu}(-\Delta d)>0.01\) 的步 |
+|---|---|---|---|
+| \(D_{\mathrm{off}}\) | **0.0048 / 0** | **0.238 / 0** | 2.9% |
+| 线上四条 | 0.0018–0.0020 / 0.0001 | 0.34–0.38 / **0.009–0.014** | 0.4–0.8% |
+
+一步势在 \(\varepsilon=10^{-4}\) 时线上有 1.6–3.2% 假阳性。比休息位更近的势 \(I_{\mathrm{rest}}\propto\delta_i\max(0,d_{\mathrm{rest},i}-d_i)\) 在线下没接到电灯的回合上是 **精确 0**，接到的回合上是 0.24；线上失败回合只有 0.01。`kitchen.py` 已有 `kitchen_imix_weight` / `kitchen_irest_weight` 单测：接近段 \(I_{\mathrm{mix}}=0\)、\(I_{\mathrm{rest}}>0\)。还没接到训练入口。

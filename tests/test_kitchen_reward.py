@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from kitchen import (
     BONUS_THRESH,
     KITCHEN_D4RL_EVAL_TASKS,
+    KITCHEN_REST_DIST,
     OBS_ELEMENT_GOALS,
     OBS_ELEMENT_INDICES,
+    kitchen_goal_distance,
+    kitchen_imix_weight,
+    kitchen_irest_weight,
     kitchen_persistent_n,
     kitchen_recover_kwargs,
+    kitchen_rest_gap,
     kitchen_tasks,
     wrap_kitchen_persistent_reward,
 )
@@ -188,3 +194,32 @@ def test_world_minari_load_passes_kitchen_kwargs(monkeypatch):
     assert raw["observations"].shape[-1] == 59
     env.close()
     eval_env.close()
+
+
+def _set_object(obs: np.ndarray, name: str, qpos: np.ndarray) -> None:
+    obs[OBS_ELEMENT_INDICES[name] + 9] = qpos
+
+
+def test_imix_zero_on_approach_irest_positive():
+    deficits = {"light switch": 0.11, "bottom burner": 0.25}
+    rest = np.zeros(59, dtype=np.float64)
+    # Unused light sits about 0.69 from its goal.
+    _set_object(rest, "light switch", OBS_ELEMENT_GOALS["light switch"] + np.array([0.69, 0.0]))
+    _set_object(rest, "bottom burner", OBS_ELEMENT_GOALS["bottom burner"] + np.array([0.88, 0.0]))
+    assert kitchen_goal_distance(rest, "light switch") == np.float64(0.69)
+    assert float(kitchen_rest_gap(rest, "light switch")) == 0.0
+    assert float(kitchen_imix_weight(rest, deficits)) == 0.0
+    assert float(kitchen_irest_weight(rest, deficits)) == 0.0
+
+    approach = rest.copy()
+    _set_object(approach, "light switch", OBS_ELEMENT_GOALS["light switch"] + np.array([0.50, 0.0]))
+    assert kitchen_goal_distance(approach, "light switch") == np.float64(0.50)
+    assert kitchen_goal_distance(approach, "light switch") > BONUS_THRESH
+    assert float(kitchen_imix_weight(approach, deficits)) == 0.0
+    assert float(kitchen_rest_gap(approach, "light switch")) == pytest.approx(0.19)
+    assert float(kitchen_irest_weight(approach, deficits)) == pytest.approx(0.11 * 0.19)
+
+    done = rest.copy()
+    _set_object(done, "light switch", OBS_ELEMENT_GOALS["light switch"])
+    assert float(kitchen_imix_weight(done, deficits)) == 0.11
+    assert float(kitchen_irest_weight(done, deficits)) == np.float64(0.11 * KITCHEN_REST_DIST["light switch"])

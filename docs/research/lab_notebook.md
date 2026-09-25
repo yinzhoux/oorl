@@ -1665,3 +1665,11 @@ load 降到 **10.8**（随后 8.7）。GPU1 空，在上面开了 **一个** `io
 
 - 3663 步，79 it/s。53 个 log 点 `ihold_mean` **全大于 0**（均 0.014，最高 0.039；`ihold_pos_rate` 均 0.022，对上 \(D_{\mathrm{off}}\) 门占用 0.021）。
 - `ioe_nonfinite_rate=0`。起点 `eval/score` 663。H2 仍要等这条的 `eval_retrain`。终值表不动。
+
+## 2026-09-25  第 190 轮
+
+[`qvutq1kq`](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/qvutq1kq) 52108 / 1e6，69 it/s。load **8.6**，GPU1 1349 MiB / 17%。不加第二张卡，不碰 4/6/7。
+
+- `ihold_mean` 500 点里 495 个 > 0，均 **0.0118**，最高 0.031。`pos_rate` 均 0.019。0–1 万窗 0.0129 / 0.020，4–6 万窗 0.0109 / 0.018（\(\rho_{\mathrm{off}}\) 往自然比掉，线上占用更低）。
+- `ioe_nonfinite_rate=0`。bonus / \(\nabla_a Q\) 有限。
+- 剥削头 `eval/score`：663, 792, 297, 488, 195, **853**（6 点均 548）。40k 掉到 195，50k 拉回 853。探索头 107→46→211→187→271→374。对照 0–10 万窗均 611–713，这条还在窗内、波动大。H2 未到 `eval_retrain`。终值表不动。

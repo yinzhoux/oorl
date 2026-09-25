@@ -789,3 +789,5 @@ MBL 那扇门不一样——**预训练之后就已经关了**。只看开过微
 | 比（拿/浅） | 1.7–1.9× | **2.5–3.0×** |
 
 自然混合 \(\rho_{\mathrm{off}}=0.135\) 时期望 \(I_{\mathrm{hold}}\) 窗均 0.0088（只看门是 0.0158）。线下没开微波炉的回合占 \(D_{\mathrm{off}}\) \(I_{\mathrm{hold}}\) 质量的一半（1096 / 2073），但混进线上之后大约只剩 12%。5090 load **16.3**，GPU0/7 仍忙，没开训。
+
+`ioe_hold` seed 0 from-ckpt 已在 GPU1 开跑：wandb [`51fkxw6x`](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/51fkxw6x)。7681 步时 `ioe_nonfinite_rate=0`，bonus / \(\nabla_a Q\) 有限，已过 5116。前 16 个点 `ihold_mean=0`（还没进握住球）。H2 还没有 `eval_retrain`。

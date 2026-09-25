@@ -1645,3 +1645,12 @@ load **19**，GPU0/7 有别人的显存。按「load 高时不加卡」这轮没
 - 整段合爪（训练）和球内累加几乎相等；第一次亮门 \(\tau\) 中位 1，拿水壶 \(\mathrm{already}8=0\)。不用改采集计数。
 - 带 \(\tau\) 之后拿水壶 / 浅推回合均 4.53–4.66 / 1.53–1.81（2.5–3.0×）；只看门是 1.7–1.9×。下炉 0.03–0.20。
 - 混合窗均 \(I_{\mathrm{hold}}=0.0088\)。线下没开微波炉的回合占 \(D_{\mathrm{off}}\) 质量一半，混进线上约 12%。H2 仍未验证。终值表不动。
+
+## 2026-09-25  第 188 轮
+
+load 降到 **10.8**（随后 8.7）。GPU1 空，在上面开了 **一个** `ioe_hold` from-ckpt（seed 0，同一份 offline 头，`--train.no-offline-bonus`，obs_clip=10）。wandb `51fkxw6x`。不碰 4/6/7，不加第二张卡。
+
+- 7681 / 1e6，77 it/s。已过旧 kitchen 的 5116 NaN 点。
+- `ioe_nonfinite_rate=0`，bonus / \(\nabla_a Q\) / \(I_\pi\) 都有限。GPU1 1347 MiB，利用率 18%。
+- 前 16 个 log 点 `ihold_mean=0`（还没走进握住球）；`ihold_streak_mean` 1.98–3.75，混合批里 \(D_{\mathrm{off}}\) 回放的 \(\tau\) 在动。
+- 回合回报最高 435。H2 还要等 `eval_retrain`。终值表不动。

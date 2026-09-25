@@ -10,7 +10,9 @@ in main_offline2online2offline.py.
     rnd      — OOO paper RND novelty (baseline)
     ioe      — first-order influence of the transition on exploit J
     ioe_rnd  — IOE × RND^power (influence with OED-style diminishing coverage)
-    ioe_hold — IOE + kitchen kettle-hold gate (additive; A_ext unchanged)
+    ioe_hold — IOE + kitchen kettle-hold (additive; A_ext unchanged).
+               Online samples weight the gate by min(τ, 8)/8. D_off and
+               old npz have hold_streak=0 and fall back to the bare gate.
 """
 
 from dataclasses import dataclass
@@ -23,12 +25,36 @@ import torch.nn as nn
 from . import iql
 from .modules.influence import InfluenceEstimator
 from .modules.rnd import RND
-from kitchen import kitchen_ihold_gate
+from kitchen import kitchen_ihold_gate, kitchen_ihold_weight
 from network_utils import clamp
 from train_utils import TimeStats, add_prefix, scalar
 
 
 _VALID_BONUS = ("rnd", "ioe", "ioe_rnd", "ioe_hold")
+
+
+def _squeeze_streak(streak, gate):
+    """Align a replay hold_streak column to the gate batch shape."""
+    st = streak if torch.is_tensor(streak) else torch.as_tensor(streak, device=gate.device)
+    st = st.to(device=gate.device, dtype=gate.dtype)
+    while st.ndim > gate.ndim and st.shape[-1] == 1:
+        st = st.squeeze(-1)
+    if st.shape != gate.shape:
+        st = torch.broadcast_to(st, gate.shape)
+    return st
+
+
+def _ioe_hold_term(batch) -> torch.Tensor:
+    """Additive hold score. Missing/zero streak → bare gate (D_off / old npz)."""
+    obs = batch["observations"]
+    act = batch["actions"]
+    gate = kitchen_ihold_gate(obs, act)
+    streak = batch.get("hold_streak")
+    if streak is None:
+        return gate
+    st = _squeeze_streak(streak, gate)
+    weighted = kitchen_ihold_weight(obs, act, streak=st)
+    return torch.where(st > 0, weighted, gate)
 
 
 @dataclass
@@ -160,7 +186,7 @@ class Agent:
 
         if self.explore_bonus == "ioe_hold":
             r_i, info = self.ioe.update(self.exploit, batch, collect_info=collect_info)
-            hold = kitchen_ihold_gate(batch["observations"], batch["actions"])
+            hold = _ioe_hold_term(batch)
             if hold.ndim < r_i.ndim:
                 hold = hold.unsqueeze(-1)
             hold = hold.to(device=r_i.device, dtype=r_i.dtype)
@@ -168,6 +194,10 @@ class Agent:
             if collect_info:
                 info["train/ihold_mean"] = scalar(hold.mean())
                 info["train/ihold_pos_rate"] = scalar((hold > 0).float().mean())
+                streak = batch.get("hold_streak")
+                if streak is not None:
+                    st = streak if torch.is_tensor(streak) else torch.as_tensor(streak)
+                    info["train/ihold_streak_mean"] = scalar(st.float().mean())
             return r_i, add_prefix(info, "explore/")
 
         r_ioe, ioe_info = self.ioe.update(self.exploit, batch, collect_info=collect_info)

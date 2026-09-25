@@ -1631,3 +1631,9 @@ RND 写完了。IOE 还在最后一次 eval。load **13**，不加卡。4/6/7 �
 把 \(I_{\mathrm{hold}}\) 加成接到 `explore_bonus: ioe_hold`。\(\mathcal{A}_{\mathrm{ext}}\) 不动。门是线下握住球（n=1101，半径 0.40），不是 \(\mathrm{disp}_{\mathrm{MW}}\)。缓冲里还没有连续步数，训练时按门=1。
 
 load **19**，GPU0/7 有别人的显存。按「load 高时不加卡」这轮没开训。H2 仍未用这个分数验证。终值表不动。
+
+## 2026-09-25  第 186 轮
+
+回放加上可选列 `hold_streak`。采集：合爪 \(a_g<-0.10\) 则 \(\tau\leftarrow\tau+1\)，否则清零，回合结束也清零。`ioe_hold` 线上用 \(\min(\tau,8)/8\)；\(\tau=0\)（\(D_{\mathrm{off}}\) / 旧 npz）回退成门=1，避免线下样本被打成 \(1/8\)。`TRANSITION_KEYS` 没变，旧 dump 仍能读。不改 \(\mathcal{A}_{\mathrm{ext}}\)。
+
+5090 load **14.4**（23 人），GPU0/7 仍是别人的作业（12729 / 11526 MiB），1/2/3/5 空。按「load 高时不加卡」只交代码、rsync，不开训。H2 仍未用带 \(\tau\) 的分数验证。终值表不动。

@@ -35,6 +35,41 @@ def test_buffer_npz_roundtrip(tmp_path):
     batch = loaded.sample(4)
     assert batch["observations"].shape == (4, 3)
     assert batch["actions"].shape == (4, 2)
+    assert batch["hold_streak"].shape == (4, 1)
+
+
+def test_buffer_old_npz_without_hold_streak_loads_zeros(tmp_path):
+    n = 3
+    path = tmp_path / "old.npz"
+    np.savez_compressed(
+        path,
+        observations=np.zeros((n, 3), dtype=np.float32),
+        actions=np.zeros((n, 2), dtype=np.float32),
+        next_observations=np.ones((n, 3), dtype=np.float32),
+        rewards=np.ones((n, 1), dtype=np.float32),
+        terminated=np.zeros((n, 1), dtype=np.float32),
+        truncated=np.zeros((n, 1), dtype=np.float32),
+    )
+    loaded = Buffer.load_npz(path, train_device="cpu", buffer_device="cpu")
+    assert np.allclose(loaded.to_numpy_dict()["hold_streak"], 0.0)
+    batch = loaded.sample(2)
+    assert "hold_streak" in batch
+    assert int(torch.count_nonzero(batch["hold_streak"])) == 0
+
+
+def test_buffer_hold_streak_roundtrip(tmp_path):
+    obs = np.zeros(3, dtype=np.float32)
+    act = np.zeros(2, dtype=np.float32)
+    buf = Buffer(obs, act, size=8, buffer_device="cpu", train_device="cpu")
+    buf.append(obs, act, obs, 0.0, False, False, hold_streak=8.0)
+    buf.append(obs, act, obs, 0.0, False, False, hold_streak=1.0)
+    got = buf.to_numpy_dict()["hold_streak"].reshape(-1)
+    assert float(got[0]) == 8.0
+    assert float(got[1]) == 1.0
+    path = tmp_path / "st.npz"
+    buf.save_npz(path)
+    loaded = Buffer.load_npz(path, train_device="cpu", buffer_device="cpu")
+    assert np.allclose(loaded.to_numpy_dict()["hold_streak"].reshape(-1)[:2], [8.0, 1.0])
 
 
 def test_resolve_retrain_updates():
@@ -190,6 +225,16 @@ def test_kitchen_rnd_yaml_parses():
     assert cfg.algo.explore_bonus == "rnd"
     assert cfg.train.seed == 0
     assert cfg.world.obs_clip == 10.0
+
+
+def test_kitchen_ioe_hold_yaml_parses():
+    from config import OOOConfig, parse
+
+    cfg = parse(OOOConfig, ["--config", "configs/ooo/iql-ooo/D4RL_kitchen_mixed-v2_ioe_hold.yaml"])
+    assert cfg.algo.explore_bonus == "ioe_hold"
+    assert cfg.algo.ioe_hold_coef == 0.25
+    assert cfg.world.obs_clip == 10.0
+    assert cfg.train.data_schedule == "natural"
 
 
 def test_obs_norm_clips_exploding_kitchen_dims():

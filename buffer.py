@@ -14,7 +14,11 @@ TRANSITION_KEYS = (
 
 
 class Buffer:
-    """Circular replay. Keys: observations, actions, next_observations, rewards, terminated, truncated."""
+    """Circular replay. Core keys stay in TRANSITION_KEYS so old npz still load.
+
+    Optional column ``hold_streak``: consecutive close-gripper steps for
+    kitchen ``ioe_hold``. Missing on load → zeros (D_off / old dumps).
+    """
 
     def __init__(
         self,
@@ -37,6 +41,7 @@ class Buffer:
         self._rewards = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
         self._terminated = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
         self._truncated = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
+        self._hold_streak = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
 
         self._ptr = 0
         self._curr_size = 0
@@ -93,10 +98,12 @@ class Buffer:
         put(self._rewards, dataset["rewards"])
         put(self._terminated, dataset["terminated"])
         put(self._truncated, dataset["truncated"])
+        if "hold_streak" in dataset:
+            put(self._hold_streak, dataset["hold_streak"])
         self._curr_size = n
         self._ptr = 0 if n == self._size else n
 
-    def append(self, observation, action, next_observation, reward, terminated, truncated):
+    def append(self, observation, action, next_observation, reward, terminated, truncated, hold_streak=0.0):
         if self._frozen:
             raise RuntimeError("Cannot append to a frozen dataset buffer")
         i = self._ptr
@@ -106,6 +113,7 @@ class Buffer:
         self._put_row(self._rewards, reward, i)
         self._put_row(self._terminated, terminated, i)
         self._put_row(self._truncated, truncated, i)
+        self._put_row(self._hold_streak, hold_streak, i)
         self._ptr = (self._ptr + 1) % self._size
         self._curr_size = min(self._size, self._curr_size + 1)
 
@@ -125,6 +133,7 @@ class Buffer:
             "rewards": cpu(self._rewards),
             "terminated": cpu(self._terminated),
             "truncated": cpu(self._truncated),
+            "hold_streak": cpu(self._hold_streak),
         }
 
     def save_npz(self, path):
@@ -140,6 +149,8 @@ class Buffer:
             if missing:
                 raise ValueError(f"npz missing {missing}: {path}")
             dataset = {k: data[k] for k in TRANSITION_KEYS}
+            if "hold_streak" in data.files:
+                dataset["hold_streak"] = data["hold_streak"]
         return cls.from_dataset(dataset, train_device=train_device, buffer_device=buffer_device)
 
     def sample(self, batch_size: int = 256):
@@ -156,6 +167,7 @@ class Buffer:
             "terminated": terminated,
             "truncated": truncated,
             "done": (terminated.bool() | truncated.bool()).float(),
+            "hold_streak": self._hold_streak[idx].to(self.train_device),
         }
 
 

@@ -229,7 +229,11 @@ def kitchen_ihold_weight(
     thresh: float = BONUS_THRESH,
     cap: int = KITCHEN_HOLD_STREAK_CAP,
 ):
-    """``gate * min(τ, cap) / cap``. ``streak is None`` counts as τ=1."""
+    """``gate * min(τ, cap) / cap``. ``streak is None`` counts as τ=1.
+
+    ``streak`` may be a scalar or a ``(B,)`` / ``(B, 1)`` column; extra
+    trailing singleton dims are squeezed so replay columns broadcast.
+    """
     gate = kitchen_ihold_gate(obs, act, radius=radius, close=close, thresh=thresh)
     if _is_torch(gate):
         import torch
@@ -238,16 +242,29 @@ def kitchen_ihold_weight(
             tau = torch.ones_like(gate)
         else:
             tau = streak if torch.is_tensor(streak) else torch.as_tensor(streak, device=gate.device, dtype=gate.dtype)
-            if tau.ndim < gate.ndim:
-                tau = tau.reshape(gate.shape)
+            tau = tau.to(device=gate.device, dtype=gate.dtype)
+            while tau.ndim > gate.ndim and tau.shape[-1] == 1:
+                tau = tau.squeeze(-1)
+            tau = torch.broadcast_to(tau, gate.shape)
         return gate * tau.clamp(max=float(cap)) / float(cap)
     if streak is None:
         tau = np.ones_like(gate)
     else:
         tau = np.asarray(streak, dtype=np.float64)
-        if tau.ndim < gate.ndim:
-            tau = np.broadcast_to(tau, gate.shape)
+        while tau.ndim > gate.ndim and tau.shape[-1] == 1:
+            tau = np.squeeze(tau, axis=-1)
+        tau = np.broadcast_to(tau, gate.shape)
     return gate * np.minimum(tau, float(cap)) / float(cap)
+
+
+def kitchen_next_hold_streak(action, prev=0.0, *, close: float = KITCHEN_HOLD_CLOSE) -> float:
+    """Consecutive close-gripper steps. Resets when the last action dim opens."""
+    act = np.asarray(action).reshape(-1)
+    if act.size == 0:
+        return 0.0
+    if float(act[-1]) < close:
+        return float(prev) + 1.0
+    return 0.0
 
 
 def _is_torch(x) -> bool:

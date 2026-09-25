@@ -6,6 +6,7 @@ import tqdm
 from algos import choose_algo, iql, make_agent, ooo_iql
 from buffer import Buffer, sample_mixed, schedule_offline_ratio
 from config import OOOConfig, parse
+from kitchen import kitchen_next_hold_streak
 from ooo_retrain import run_final_retrain
 from train_utils import TimeStats, as_log_dict, init_wandb, remap_eval_prefix, resolve_retrain_updates, set_seed
 from world import World
@@ -153,6 +154,7 @@ def main():
     observation = np.asarray(observation, dtype=np.float32)
     episode_len = 0
     episode_return = 0.0
+    hold_streak = 0.0
     pbar = tqdm.tqdm(range(cfg.train.online_frames), desc="ooo online")
     for i in pbar:
         infos = {}
@@ -167,6 +169,7 @@ def main():
             next_observation, reward, terminated, truncated, info = world.training_env.step(action)
             next_observation = np.asarray(next_observation, dtype=np.float32)
             done = terminated or truncated
+            hold_streak = kitchen_next_hold_streak(action, hold_streak)
             online_buf.append(
                 observation,
                 action,
@@ -174,6 +177,7 @@ def main():
                 world.train_reward(reward),
                 terminated,
                 truncated,
+                hold_streak=hold_streak,
             )
             if done:
                 infos.update({
@@ -182,6 +186,7 @@ def main():
                 })
                 episode_len = 0
                 episode_return = 0.0
+                hold_streak = 0.0
                 observation, info = world.training_env.reset()
                 observation = np.asarray(observation, dtype=np.float32)
             else:

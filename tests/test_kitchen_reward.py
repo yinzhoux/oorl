@@ -15,6 +15,7 @@ from kitchen import (
     kitchen_goal_distance,
     kitchen_ihold_gate,
     kitchen_ihold_weight,
+    kitchen_next_hold_streak,
     kitchen_imix_weight,
     kitchen_irest_weight,
     kitchen_persistent_n,
@@ -269,3 +270,17 @@ def test_ihold_torch_matches_numpy():
     torch_g = kitchen_ihold_gate(obs_t, act_t)
     assert float(np_g) == 1.0
     assert torch_g.tolist() == [1.0, 1.0]
+    streak_col = torch.tensor([[8.0], [4.0]], dtype=torch.float32)
+    torch_w = kitchen_ihold_weight(obs_t, act_t, streak=streak_col)
+    assert torch_w.tolist() == [1.0, 0.5]
+
+
+def test_next_hold_streak_increments_on_close_resets_on_open():
+    closed = np.zeros(9, dtype=np.float64)
+    closed[-1] = -0.16
+    opened = closed.copy()
+    opened[-1] = 0.05
+    assert kitchen_next_hold_streak(closed, 0.0) == 1.0
+    assert kitchen_next_hold_streak(closed, 7.0) == 8.0
+    assert kitchen_next_hold_streak(opened, 8.0) == 0.0
+    assert kitchen_next_hold_streak(np.zeros(0), 3.0) == 0.0

@@ -33,7 +33,7 @@ usage() {
   cat <<'EOF'
 Usage: CUDA_VISIBLE_DEVICES=<k> ./scripts/launch_ooo_job.sh [options]
 
-  --bonus rnd|ioe|ioe_rnd     default: ioe
+  --bonus rnd|ioe|ioe_rnd|ioe_hold     default: ioe
   --seed INT                  default: 0
   --task NAME                 default: mujoco/halfcheetah/medium-v0
   --offline-updates INT       default: 1000000

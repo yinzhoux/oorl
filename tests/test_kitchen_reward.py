@@ -8,10 +8,13 @@ import pytest
 from kitchen import (
     BONUS_THRESH,
     KITCHEN_D4RL_EVAL_TASKS,
+    KITCHEN_HOLD_QPOS,
     KITCHEN_REST_DIST,
     OBS_ELEMENT_GOALS,
     OBS_ELEMENT_INDICES,
     kitchen_goal_distance,
+    kitchen_ihold_gate,
+    kitchen_ihold_weight,
     kitchen_imix_weight,
     kitchen_irest_weight,
     kitchen_persistent_n,
@@ -223,3 +226,46 @@ def test_imix_zero_on_approach_irest_positive():
     _set_object(done, "light switch", OBS_ELEMENT_GOALS["light switch"])
     assert float(kitchen_imix_weight(done, deficits)) == 0.11
     assert float(kitchen_irest_weight(done, deficits)) == np.float64(0.11 * KITCHEN_REST_DIST["light switch"])
+
+
+def _hold_obs(*, kettle_offset: float = 0.406, arm=None) -> np.ndarray:
+    obs = np.zeros(59, dtype=np.float64)
+    obs[:9] = KITCHEN_HOLD_QPOS if arm is None else np.asarray(arm, dtype=np.float64)
+    _set_object(obs, "kettle", OBS_ELEMENT_GOALS["kettle"] + np.array([kettle_offset, 0, 0, 0, 0, 0, 0]))
+    return obs
+
+
+def test_ihold_positive_on_rest_hold_zero_on_burner_and_open():
+    hold = _hold_obs()
+    closed = np.zeros(9, dtype=np.float64)
+    closed[-1] = -0.16
+    opened = closed.copy()
+    opened[-1] = 0.05
+    assert kitchen_goal_distance(hold, "kettle") == pytest.approx(0.406)
+    assert float(kitchen_ihold_gate(hold, closed)) == 1.0
+    assert float(kitchen_ihold_weight(hold, closed, streak=8)) == 1.0
+    assert float(kitchen_ihold_weight(hold, closed, streak=4)) == 0.5
+    assert float(kitchen_ihold_weight(hold, closed)) == 0.125
+    assert float(kitchen_ihold_gate(hold, opened)) == 0.0
+
+    in_ball = _hold_obs(kettle_offset=0.10)
+    assert kitchen_goal_distance(in_ball, "kettle") < BONUS_THRESH
+    assert float(kitchen_ihold_gate(in_ball, closed)) == 0.0
+
+    burner_arm = KITCHEN_HOLD_QPOS + 3.0
+    away = _hold_obs(arm=burner_arm)
+    assert float(kitchen_ihold_gate(away, closed)) == 0.0
+
+
+def test_ihold_torch_matches_numpy():
+    import torch
+
+    hold = _hold_obs()
+    closed = np.zeros(9, dtype=np.float32)
+    closed[-1] = -0.16
+    obs_t = torch.as_tensor(np.stack([hold, hold], axis=0), dtype=torch.float32)
+    act_t = torch.as_tensor(np.stack([closed, closed], axis=0), dtype=torch.float32)
+    np_g = kitchen_ihold_gate(hold, closed)
+    torch_g = kitchen_ihold_gate(obs_t, act_t)
+    assert float(np_g) == 1.0
+    assert torch_g.tolist() == [1.0, 1.0]

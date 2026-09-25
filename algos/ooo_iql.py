@@ -7,9 +7,10 @@ eval / output policy. Final offline retrain of a fresh exploit is handled
 in main_offline2online2offline.py.
 
 `explore_bonus`:
-  rnd     — OOO paper RND novelty (baseline)
-  ioe     — first-order influence of the transition on exploit J
-  ioe_rnd — IOE × RND^power (influence with OED-style diminishing coverage)
+    rnd      — OOO paper RND novelty (baseline)
+    ioe      — first-order influence of the transition on exploit J
+    ioe_rnd  — IOE × RND^power (influence with OED-style diminishing coverage)
+    ioe_hold — IOE + kitchen kettle-hold gate (additive; A_ext unchanged)
 """
 
 from dataclasses import dataclass
@@ -22,11 +23,12 @@ import torch.nn as nn
 from . import iql
 from .modules.influence import InfluenceEstimator
 from .modules.rnd import RND
+from kitchen import kitchen_ihold_gate
 from network_utils import clamp
 from train_utils import TimeStats, add_prefix, scalar
 
 
-_VALID_BONUS = ("rnd", "ioe", "ioe_rnd")
+_VALID_BONUS = ("rnd", "ioe", "ioe_rnd", "ioe_hold")
 
 
 @dataclass
@@ -59,7 +61,7 @@ class AlgoConfig:
     compile_nets: bool = True
 
     # Exploration bonus (explore side only). Exploit / retrain stay task-r.
-    explore_bonus: str = "rnd"  # rnd | ioe | ioe_rnd
+    explore_bonus: str = "rnd"  # rnd | ioe | ioe_rnd | ioe_hold
     rnd_hidden_dims: Sequence[int] = (512, 512)
     rnd_lr: float = 1e-4
     rnd_update_proportion: float = 0.25
@@ -67,6 +69,8 @@ class AlgoConfig:
     ioe_q_coef: float = 0.0
     ioe_action_bandwidth: float = 0.5
     ioe_coverage_power: float = 1.0
+    # Additive kettle-hold gate on ioe_hold. I_π is ~0 in that window.
+    ioe_hold_coef: float = 0.25
 
 
 def make_iql_cfg(cfg: AlgoConfig) -> iql.AlgoConfig:
@@ -127,7 +131,7 @@ class Agent:
                 device=device,
             )
         self.ioe = None
-        if bonus in ("ioe", "ioe_rnd"):
+        if bonus in ("ioe", "ioe_rnd", "ioe_hold"):
             self.ioe = InfluenceEstimator(
                 q_coef=cfg.ioe_q_coef,
                 action_bandwidth=cfg.ioe_action_bandwidth,
@@ -152,6 +156,18 @@ class Agent:
 
         if self.explore_bonus == "ioe":
             r_i, info = self.ioe.update(self.exploit, batch, collect_info=collect_info)
+            return r_i, add_prefix(info, "explore/")
+
+        if self.explore_bonus == "ioe_hold":
+            r_i, info = self.ioe.update(self.exploit, batch, collect_info=collect_info)
+            hold = kitchen_ihold_gate(batch["observations"], batch["actions"])
+            if hold.ndim < r_i.ndim:
+                hold = hold.unsqueeze(-1)
+            hold = hold.to(device=r_i.device, dtype=r_i.dtype)
+            r_i = r_i + float(self.cfg.ioe_hold_coef) * hold
+            if collect_info:
+                info["train/ihold_mean"] = scalar(hold.mean())
+                info["train/ihold_pos_rate"] = scalar((hold > 0).float().mean())
             return r_i, add_prefix(info, "explore/")
 
         r_ioe, ioe_info = self.ioe.update(self.exploit, batch, collect_info=collect_info)

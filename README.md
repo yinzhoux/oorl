@@ -49,7 +49,7 @@ python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/m
 
 YAML under `configs/o2o/{iql,awac}/` and `configs/ooo/iql-ooo/`. OOO defaults to `data_schedule: natural`.
 
-OOO exploration bonus (explore head only): `--algo.explore-bonus {rnd,ioe,ioe_rnd}`. IOE is first-order influence of a transition on exploit \(J\); see [docs/research/ioe_method.md](docs/research/ioe_method.md) and [docs/research/experiment_protocol.md](docs/research/experiment_protocol.md).
+OOO exploration bonus (explore head only): `--algo.explore-bonus {rnd,ioe,ioe_rnd,ioe_hold}`. IOE is first-order influence of a transition on exploit \(J\); `ioe_hold` adds a kitchen kettle-hold gate. See [docs/research/ioe_method.md](docs/research/ioe_method.md) and [docs/research/experiment_protocol.md](docs/research/experiment_protocol.md).
 
 ```bash
 # dump D_on during OOO, then retrain a fresh exploit on that buffer (H3)

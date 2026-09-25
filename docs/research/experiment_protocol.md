@@ -66,6 +66,7 @@ python main_offline2online2offline.py \
 | **IOE（主方法）** | `--algo.explore-bonus ioe` |
 | IOE+覆盖（消融） | `--algo.explore-bonus ioe_rnd` |
 | IOE+\(I_Q\)（消融） | `--algo.explore-bonus ioe --algo.ioe-q-coef 1` |
+| IOE+握住（厨房） | `--bonus ioe_hold`（yaml `D4RL_kitchen_mixed-v2_ioe_hold.yaml`；不改 \(\mathcal{A}_{\mathrm{ext}}\)） |
 
 例子：
 

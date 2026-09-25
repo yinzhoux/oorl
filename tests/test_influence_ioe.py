@@ -331,3 +331,30 @@ def test_rollout_policy_replaces_nan_actions():
     assert torch.isfinite(out).all()
     assert out.abs().max().item() <= 1.0
     agent.actor = orig
+
+
+def test_ioe_hold_adds_positive_gate_on_kitchen_hold_pose():
+    from kitchen import KITCHEN_HOLD_QPOS, OBS_ELEMENT_GOALS, OBS_ELEMENT_INDICES
+
+    cfg = _tiny_ooo_cfg("ioe_hold")
+    cfg.ioe_hold_coef = 0.25
+    obs0 = np.zeros(59, dtype=np.float32)
+    act0 = np.zeros(9, dtype=np.float32)
+    agent = ooo_iql.Agent(obs0, act0, cfg, device="cpu")
+    hold = np.zeros((4, 59), dtype=np.float32)
+    hold[:, :9] = KITCHEN_HOLD_QPOS.astype(np.float32)
+    hold[:, OBS_ELEMENT_INDICES["kettle"] + 9] = (
+        OBS_ELEMENT_GOALS["kettle"] + np.array([0.406, 0, 0, 0, 0, 0, 0])
+    ).astype(np.float32)
+    closed = np.zeros((4, 9), dtype=np.float32)
+    closed[:, -1] = -0.16
+    opened = closed.copy()
+    opened[:, -1] = 0.2
+    batch_c = _batch_from_actions(agent, torch.as_tensor(hold), torch.as_tensor(closed))
+    batch_o = _batch_from_actions(agent, torch.as_tensor(hold), torch.as_tensor(opened))
+    r_c, info_c = agent._exploration_bonus(batch_c, collect_info=True)
+    r_o, info_o = agent._exploration_bonus(batch_o, collect_info=True)
+    assert torch.isfinite(r_c).all()
+    assert float(info_c["explore/train/ihold_mean"]) == 1.0
+    assert float(info_o["explore/train/ihold_mean"]) == 0.0
+    assert r_c.mean().item() > r_o.mean().item()

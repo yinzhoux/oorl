@@ -133,6 +133,28 @@ KITCHEN_REST_DIST: dict[str, float] = {
     "light switch": 0.69,
 }
 
+# D_off mixed-v2 take-kettle rest-hold arm qpos (MW+25..+80, arrived, closed,
+# kettle still outside the 0.3 ball). n=1101, empirical p90=0.30. Radius 0.40
+# is the stable gate from the CPU occupancy study: burner occupancy stays 0,
+# online take keeps 89-98%. Not a live μ — using online take would be circular.
+KITCHEN_HOLD_QPOS = np.array(
+    [
+        -0.75486892,
+        -1.76367211,
+        2.12480497,
+        -2.13285661,
+        0.29006609,
+        0.96581298,
+        1.86186790,
+        0.02663626,
+        0.02747122,
+    ],
+    dtype=np.float64,
+)
+KITCHEN_HOLD_RADIUS = 0.40
+KITCHEN_HOLD_CLOSE = -0.10
+KITCHEN_HOLD_STREAK_CAP = 8
+
 
 def kitchen_goal_distance(obs, task: str) -> np.ndarray:
     """L2 from the named object qpos to its kitchen goal. ``obs`` is flat 59-d."""
@@ -170,6 +192,80 @@ def kitchen_irest_weight(obs, deficits: Mapping[str, float]) -> np.ndarray:
             continue
         w = w + float(delta) * kitchen_rest_gap(obs, name)
     return w
+
+
+def kitchen_ihold_gate(
+    obs,
+    act,
+    *,
+    radius: float = KITCHEN_HOLD_RADIUS,
+    close: float = KITCHEN_HOLD_CLOSE,
+    thresh: float = BONUS_THRESH,
+):
+    """1 if arm is in the D_off kettle-hold ball, gripper closed, kettle not in-ball.
+
+    Works on numpy or torch. ``disp_MW>=0.8`` is *not* used — that gate pays the
+    burner walk. Zero on non-kitchen shapes.
+    """
+    if _is_torch(obs):
+        return _ihold_gate_torch(obs, act, radius=radius, close=close, thresh=thresh)
+    obs_a = np.asarray(obs, dtype=np.float64)
+    act_a = np.asarray(act, dtype=np.float64)
+    if obs_a.shape[-1] != 59 or act_a.shape[-1] < 1:
+        return np.zeros(obs_a.shape[:-1], dtype=np.float64)
+    dist = np.linalg.norm(obs_a[..., :9] - KITCHEN_HOLD_QPOS, axis=-1)
+    d_k = kitchen_goal_distance(obs_a, "kettle")
+    closed = act_a[..., -1] < close
+    return ((dist <= radius) & closed & (d_k >= thresh)).astype(np.float64)
+
+
+def kitchen_ihold_weight(
+    obs,
+    act,
+    streak=None,
+    *,
+    radius: float = KITCHEN_HOLD_RADIUS,
+    close: float = KITCHEN_HOLD_CLOSE,
+    thresh: float = BONUS_THRESH,
+    cap: int = KITCHEN_HOLD_STREAK_CAP,
+):
+    """``gate * min(τ, cap) / cap``. ``streak is None`` counts as τ=1."""
+    gate = kitchen_ihold_gate(obs, act, radius=radius, close=close, thresh=thresh)
+    if _is_torch(gate):
+        import torch
+
+        if streak is None:
+            tau = torch.ones_like(gate)
+        else:
+            tau = streak if torch.is_tensor(streak) else torch.as_tensor(streak, device=gate.device, dtype=gate.dtype)
+            if tau.ndim < gate.ndim:
+                tau = tau.reshape(gate.shape)
+        return gate * tau.clamp(max=float(cap)) / float(cap)
+    if streak is None:
+        tau = np.ones_like(gate)
+    else:
+        tau = np.asarray(streak, dtype=np.float64)
+        if tau.ndim < gate.ndim:
+            tau = np.broadcast_to(tau, gate.shape)
+    return gate * np.minimum(tau, float(cap)) / float(cap)
+
+
+def _is_torch(x) -> bool:
+    return type(x).__module__.startswith("torch")
+
+
+def _ihold_gate_torch(obs, act, *, radius: float, close: float, thresh: float):
+    import torch
+
+    if obs.shape[-1] != 59 or act.shape[-1] < 1:
+        return torch.zeros(obs.shape[:-1], dtype=obs.dtype, device=obs.device)
+    mu = torch.as_tensor(KITCHEN_HOLD_QPOS, dtype=obs.dtype, device=obs.device)
+    dist = torch.linalg.norm(obs[..., :9] - mu, dim=-1)
+    idx = torch.as_tensor(OBS_ELEMENT_INDICES["kettle"] + _FLAT_QPOS_OFFSET, device=obs.device)
+    goal = torch.as_tensor(OBS_ELEMENT_GOALS["kettle"], dtype=obs.dtype, device=obs.device)
+    d_k = torch.linalg.norm(obs[..., idx] - goal, dim=-1)
+    closed = act[..., -1] < close
+    return ((dist <= radius) & closed & (d_k >= thresh)).to(dtype=obs.dtype)
 
 
 def kitchen_persistent_n(

@@ -372,3 +372,12 @@ def test_ioe_hold_adds_positive_gate_on_kitchen_hold_pose():
     assert abs(float(info_1["explore/train/ihold_mean"]) - 0.125) < 1e-6
     assert float(info_8["explore/train/ihold_mean"]) == 1.0
     assert float(info_8["explore/train/ihold_streak_mean"]) == 8.0
+
+    z = torch.zeros_like(torch.as_tensor(hold))
+    batch_norm = _batch_from_actions(agent, z, torch.as_tensor(closed))
+    _, info_z = agent._exploration_bonus(batch_norm, collect_info=True)
+    assert float(info_z["explore/train/ihold_mean"]) == 0.0
+    batch_raw = dict(batch_norm)
+    batch_raw["observations_raw"] = torch.as_tensor(hold)
+    _, info_r = agent._exploration_bonus(batch_raw, collect_info=True)
+    assert float(info_r["explore/train/ihold_mean"]) == 1.0

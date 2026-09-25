@@ -1654,3 +1654,11 @@ load 降到 **10.8**（随后 8.7）。GPU1 空，在上面开了 **一个** `io
 - `ioe_nonfinite_rate=0`，bonus / \(\nabla_a Q\) / \(I_\pi\) 都有限。GPU1 1347 MiB，利用率 18%。
 - 前 16 个 log 点 `ihold_mean=0`（还没走进握住球）；`ihold_streak_mean` 1.98–3.75，混合批里 \(D_{\mathrm{off}}\) 回放的 \(\tau\) 在动。
 - 回合回报最高 435。H2 还要等 `eval_retrain`。终值表不动。
+
+## 2026-09-25  第 189 轮
+
+`51fkxw6x` 跑到约 11 万步。`ioe_nonfinite_rate=0`。剥削头 `eval/score`：683, 893, 697, 694, 601, 803, 787, 720, 800, 742, **812**（0–10 万均 **748**，公平对照同窗 611–713）。探索头 82→458。
+
+**`ihold_mean` / `ihold_pos_rate` 1999 个点全是 0。** `hold_streak` 均值 2.3，列在动，门没亮。厨房 yaml 开了 `state_normalization`，`data_out` 把观测 z-score 之后才进 `kitchen_ihold_gate`，握住球对的是原始 qpos，对不上。
+
+已改：`World.data_out` 留下 `observations_raw`，`ioe_hold` 用它打分。杀掉 GPU1 上这次等价于 IOE 的作业，同一张卡从 ckpt 重开。不碰 4/6/7，不加第二张卡。H2 仍未用真正的 \(I_{\mathrm{hold}}\) 验证。终值表不动。

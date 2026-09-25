@@ -46,8 +46,13 @@ def _squeeze_streak(streak, gate):
 
 
 def _ioe_hold_term(batch) -> torch.Tensor:
-    """Additive hold score. Missing/zero streak → bare gate (D_off / old npz)."""
-    obs = batch["observations"]
+    """Additive hold score. Missing/zero streak → bare gate (D_off / old npz).
+
+    The hold ball is in raw kitchen qpos. After obs-norm the agent batch
+    carries ``observations_raw`` from World.data_out; fall back to
+    ``observations`` only when that copy is missing (unit tests / no norm).
+    """
+    obs = batch.get("observations_raw", batch["observations"])
     act = batch["actions"]
     gate = kitchen_ihold_gate(obs, act)
     streak = batch.get("hold_streak")

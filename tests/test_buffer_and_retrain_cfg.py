@@ -255,6 +255,21 @@ def test_kitchen_ioe_hold_yaml_parses():
     assert cfg.train.data_schedule == "natural"
 
 
+def test_data_out_keeps_raw_obs_for_hold_gate():
+    from world import World, WorldCfg
+
+    w = World.__new__(World)
+    w.cfg = WorldCfg(state_normalization=True, obs_norm_eps=1e-6, obs_clip=10.0)
+    w._obs_mean_np = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    w._obs_std_np = np.array([2.0, 1.0, 1.0], dtype=np.float32)
+    w._obs_mean = torch.as_tensor(w._obs_mean_np)
+    w._obs_std = torch.as_tensor(w._obs_std_np)
+    raw = np.array([[5.0, 2.0, 3.0]], dtype=np.float32)
+    batch = w.data_out({"observations": raw, "actions": np.zeros((1, 2), dtype=np.float32)})
+    assert np.allclose(batch["observations_raw"], raw)
+    assert not np.allclose(batch["observations"], raw)
+
+
 def test_obs_norm_clips_exploding_kitchen_dims():
     from world import World, WorldCfg
 

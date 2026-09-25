@@ -137,8 +137,12 @@ class World:
             return data
         if isinstance(data, dict) and "observations" in data:
             out = dict(data)
+            # I_hold / kitchen templates are in raw qpos. Keep a copy so
+            # explore bonuses can score the hold ball after obs-norm.
+            out["observations_raw"] = data["observations"]
             out["observations"] = self._norm_obs(data["observations"])
             if "next_observations" in data:
+                out["next_observations_raw"] = data["next_observations"]
                 out["next_observations"] = self._norm_obs(data["next_observations"])
             return out
         return self._norm_obs(data)

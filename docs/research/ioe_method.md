@@ -276,7 +276,7 @@ I_{\mathrm{hold}}(s,a)=\mathbf{1}[\mathrm{走到}]\,\mathbf{1}[a_g<-0.10]\,\math
 
 \(\tau\) 为当前连续合上步数。决策窗（微波炉后 +35、合上第 4 步）两边 \(I_{\mathrm{rest}}\) 都是 0.02；只看合爪窗均 0.18 vs 0.16，啄的次数糊住了。带 \(\tau\) 的 \(I_{\mathrm{hold}}\) 在合上第 8 步差 3.2–4.7 倍。需要给接近段的**连续**夹爪动作打分，散开的接触加不起来。
 
-`explore_bonus: ioe_hold` 已接到探索头：\(r_{\exp}=r+\alpha(I_\pi+\lambda\,I_{\mathrm{hold}})\)，\(\lambda=0.25\)。\(I_{\mathrm{hold}}=\mathbf{1}_{\mathrm{hold}}\cdot\min(\tau,8)/8\)：线上采集写 \(\tau\)，厨房 \(D_{\mathrm{off}}\) / 旧 59 维 npz 从动作回放补 \(\tau\)；非厨房或 \(\tau=0\) 回退成门=1。乘 \(I_\pi\) 不行：决策窗里 \(I_\pi\approx 0\)。\(\mathcal{A}_{\mathrm{ext}}\) 不变。
+`explore_bonus: ioe_hold` 已接到探索头：\(r_{\exp}=r+\alpha(I_\pi+\lambda\,I_{\mathrm{hold}})\)，\(\lambda=0.25\)。\(I_{\mathrm{hold}}=\mathbf{1}_{\mathrm{hold}}\cdot\min(\tau,8)/8\)：线上采集写 \(\tau\)，厨房 \(D_{\mathrm{off}}\) / 旧 59 维 npz 从动作回放补 \(\tau\)；非厨房或 \(\tau=0\) 回退成门=1。门必须打在**原始** qpos 上：`World.data_out` 归一化之后会留下 `observations_raw`。`51fkxw6x` 没带这份拷贝，`ihold_mean` 全程 0。乘 \(I_\pi\) 不行：决策窗里 \(I_\pi\approx 0\)。\(\mathcal{A}_{\mathrm{ext}}\) 不变。
 
 8. **握住分必须能分清水壶和下炉。** \(\mathrm{arrived}:=\mathrm{disp}_{\mathrm{MW}}\ge 0.8\) 在去下炉时也成立，线下冻结下炉窗均 \(I_{\mathrm{hold}}\) 0.162，比拿水壶 0.148 还高，99% 回合有分。加上 \(\mathbf{1}[\cos(a_{\mathrm{arm}},\mu_{\mathrm{take}})\ge 0.7]\) 之后下炉掉到 0.007，拿水壶留 0.145。线上浅推被削一半。门若用线上自己的 \(\mu\) 会循环。
 

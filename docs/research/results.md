@@ -797,3 +797,5 @@ MBL 那扇门不一样——**预训练之后就已经关了**。只看开过微
 重开 [`qvutq1kq`](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/qvutq1kq)：前 53 个点 `ihold_mean` 全 > 0（均 0.014，`pos_rate` 0.022），`ioe_nonfinite_rate=0`。H2 还没有这条的 `eval_retrain`。
 
 `qvutq1kq` 5.2 万步：`ihold_mean` 均 0.012（495/500 > 0），`pos_rate` 0.019。剥削头 `eval/score` 663, 792, 297, 488, 195, **853**（均 548）。`ioe_nonfinite_rate=0`。还在 0–10 万窗里，对照同窗均 611–713。H2 未到。
+
+`qvutq1kq` 14.0 万步。剥削头 15 点均 658，最高 **985**。0–10 万均 **576**（对照 611–713）；10–14 万均 **822**（对照 10–25 万 734–807）。`ihold` 490/500 > 0，窗均 0.012→0.008。`ioe_nonfinite_rate=0`。H2 未到。

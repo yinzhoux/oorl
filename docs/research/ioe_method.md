@@ -144,6 +144,7 @@ I_Q(z)=\lvert\delta(z)\rvert\,\exp\bigl(-\overline{\|a-\mu\|_2^2}/(2b^2)\bigr),
 | Safe optimal design (Zhu et al.) | 日志策略的 G-optimal | 上下文/bandit，不是连续控制 OOO |
 | Active offline RL (AAAI 2025 等) | 表征ensemble 不确定性 | 采集“没见过的”，不是“对 \(\mathcal{A}_{\mathrm{ext}}\) 有用的” |
 | Snapshot of Influence (Hu et al. 2025) | 在线 RL 的 TracIn 归因与过滤 | 过滤已采数据；我们把它**翻成采集目标** |
+| Relay Policy Learning (Gupta et al. 2019) | 厨房演示上的分层：固定窗低层 + 目标条件高层 | 低层约 30 步；mixed 的第三条是 72–80 步选项。\(I_{\mathrm{hold}}\) 只覆盖 8 步合爪，不是这个时间尺度 |
 
 IOE 的主张：在解耦之后，探索的正当目标是**数据对固定剥削学习器的影响**，而这是统计学里已经定义好的对象。
 
@@ -277,6 +278,8 @@ I_{\mathrm{hold}}(s,a)=\mathbf{1}[\mathrm{走到}]\,\mathbf{1}[a_g<-0.10]\,\math
 \(\tau\) 为当前连续合上步数。决策窗（微波炉后 +35、合上第 4 步）两边 \(I_{\mathrm{rest}}\) 都是 0.02；只看合爪窗均 0.18 vs 0.16，啄的次数糊住了。带 \(\tau\) 的 \(I_{\mathrm{hold}}\) 在合上第 8 步差 3.2–4.7 倍。需要给接近段的**连续**夹爪动作打分，散开的接触加不起来。
 
 `explore_bonus: ioe_hold` 已接到探索头：\(r_{\exp}=r+\alpha(I_\pi+\lambda\,I_{\mathrm{hold}})\)，\(\lambda=0.25\)。\(I_{\mathrm{hold}}=\mathbf{1}_{\mathrm{hold}}\cdot\min(\tau,8)/8\)：线上采集写 \(\tau\)，厨房 \(D_{\mathrm{off}}\) / 旧 59 维 npz 从动作回放补 \(\tau\)；非厨房或 \(\tau=0\) 回退成门=1。门必须打在**原始** qpos 上：`World.data_out` 归一化之后会留下 `observations_raw`。`51fkxw6x` 没带这份拷贝，`ihold_mean` 全程 0。乘 \(I_\pi\) 不行：决策窗里 \(I_\pi\approx 0\)。\(\mathcal{A}_{\mathrm{ext}}\) 不变。
+
+**预登记（`qvutq1kq` 的 `eval_retrain` 出来之前）**：\(I_{\mathrm{hold}}\) 是拿水壶技能的分，不是 MK 后第三条的分。CPU 对着 \(D_{\mathrm{off}}\) 和四份公平 \(D_{\mathrm{on}}\)：线下 187 条 `frozen_b`（去下炉）质量 **0**，没开微波炉的 236 条占质量 **53%**；线上已经会锁 MK，漏到没开微波炉只剩 2–6%。take / fail 回合均 4.53–4.66 / 1.53–1.81（2.5–3.0×）。锁了 MK 之后，接到 \(n\ge 3\) 和没接到的质量 **4.56–4.90 vs 4.51–4.68**。相关 0.18–0.21 来自 take vs fail，不是拼第三条。因此这条最多把浅推拧成拿住（抬 clip2 / 在线 `eval/score`），**不应**抬 MK-p3，也就不应抬重训平台。预期 `eval_retrain` 仍在 819–1118。Gupta Relay 低层约 30 步；第三条是 80 步选项，8 步合爪盖不住。下一代理若还想动 H2，要对着 `frozen_b` / MBL 的 70–80 步走位，而不是再收紧握住球。
 
 8. **握住分必须能分清水壶和下炉。** \(\mathrm{arrived}:=\mathrm{disp}_{\mathrm{MW}}\ge 0.8\) 在去下炉时也成立，线下冻结下炉窗均 \(I_{\mathrm{hold}}\) 0.162，比拿水壶 0.148 还高，99% 回合有分。加上 \(\mathbf{1}[\cos(a_{\mathrm{arm}},\mu_{\mathrm{take}})\ge 0.7]\) 之后下炉掉到 0.007，拿水壶留 0.145。线上浅推被削一半。门若用线上自己的 \(\mu\) 会循环。
 

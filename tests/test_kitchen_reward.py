@@ -15,6 +15,7 @@ from kitchen import (
     kitchen_goal_distance,
     kitchen_ihold_gate,
     kitchen_ihold_weight,
+    kitchen_hold_streak_from_actions,
     kitchen_next_hold_streak,
     kitchen_imix_weight,
     kitchen_irest_weight,
@@ -284,3 +285,11 @@ def test_next_hold_streak_increments_on_close_resets_on_open():
     assert kitchen_next_hold_streak(closed, 7.0) == 8.0
     assert kitchen_next_hold_streak(opened, 8.0) == 0.0
     assert kitchen_next_hold_streak(np.zeros(0), 3.0) == 0.0
+
+
+def test_hold_streak_from_actions_resets_on_open_and_done():
+    act = np.zeros((6, 9), dtype=np.float64)
+    act[:, -1] = [-0.16, -0.16, 0.10, -0.16, -0.16, -0.16]
+    done = np.array([0, 0, 0, 0, 1, 0], dtype=np.float64)
+    st = kitchen_hold_streak_from_actions(act, done, np.zeros(6))
+    assert st.reshape(-1).tolist() == [1.0, 2.0, 0.0, 1.0, 2.0, 1.0]

@@ -11,8 +11,9 @@ in main_offline2online2offline.py.
     ioe      — first-order influence of the transition on exploit J
     ioe_rnd  — IOE × RND^power (influence with OED-style diminishing coverage)
     ioe_hold — IOE + kitchen kettle-hold (additive; A_ext unchanged).
-               Online samples weight the gate by min(τ, 8)/8. D_off and
-               old npz have hold_streak=0 and fall back to the bare gate.
+               Scores the gate by min(τ, 8)/8. Online collect writes τ;
+               kitchen D_off / old 59-d npz reconstruct it from actions.
+               Non-kitchen or streak=0 fall back to the bare gate.
 """
 
 from dataclasses import dataclass

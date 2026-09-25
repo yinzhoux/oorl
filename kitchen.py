@@ -267,6 +267,39 @@ def kitchen_next_hold_streak(action, prev=0.0, *, close: float = KITCHEN_HOLD_CL
     return 0.0
 
 
+def kitchen_hold_streak_from_actions(
+    actions,
+    terminated=None,
+    truncated=None,
+    *,
+    close: float = KITCHEN_HOLD_CLOSE,
+) -> np.ndarray:
+    """Replay consecutive close-gripper counts. Resets on open or episode end.
+
+    Used when loading D_off / old kitchen npz that have no ``hold_streak``
+    column. Minari kitchen dumps stay in episode order, so this is the same
+    counter the online collect loop writes.
+    """
+    act = np.asarray(actions)
+    n = int(act.shape[0]) if act.ndim >= 1 else 0
+    out = np.zeros((n, 1), dtype=np.float32)
+    if n == 0 or act.ndim < 2 or act.shape[-1] < 1:
+        return out
+    grip = act.reshape(n, -1)[:, -1]
+    done = np.zeros(n, dtype=bool)
+    if terminated is not None:
+        done |= np.asarray(terminated).reshape(-1).astype(bool)
+    if truncated is not None:
+        done |= np.asarray(truncated).reshape(-1).astype(bool)
+    tau = 0.0
+    for i in range(n):
+        tau = tau + 1.0 if float(grip[i]) < close else 0.0
+        out[i, 0] = tau
+        if done[i]:
+            tau = 0.0
+    return out
+
+
 def _is_torch(x) -> bool:
     return type(x).__module__.startswith("torch")
 

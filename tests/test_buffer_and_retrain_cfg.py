@@ -57,6 +57,24 @@ def test_buffer_old_npz_without_hold_streak_loads_zeros(tmp_path):
     assert int(torch.count_nonzero(batch["hold_streak"])) == 0
 
 
+def test_buffer_kitchen_npz_without_hold_streak_reconstructs(tmp_path):
+    n = 4
+    act = np.zeros((n, 9), dtype=np.float32)
+    act[:, -1] = [-0.16, -0.16, 0.20, -0.16]
+    path = tmp_path / "kitchen_old.npz"
+    np.savez_compressed(
+        path,
+        observations=np.zeros((n, 59), dtype=np.float32),
+        actions=act,
+        next_observations=np.zeros((n, 59), dtype=np.float32),
+        rewards=np.ones((n, 1), dtype=np.float32),
+        terminated=np.zeros((n, 1), dtype=np.float32),
+        truncated=np.zeros((n, 1), dtype=np.float32),
+    )
+    loaded = Buffer.load_npz(path, train_device="cpu", buffer_device="cpu")
+    assert loaded.to_numpy_dict()["hold_streak"].reshape(-1).tolist() == [1.0, 2.0, 0.0, 1.0]
+
+
 def test_buffer_hold_streak_roundtrip(tmp_path):
     obs = np.zeros(3, dtype=np.float32)
     act = np.zeros(2, dtype=np.float32)

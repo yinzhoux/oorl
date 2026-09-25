@@ -100,6 +100,19 @@ class Buffer:
         put(self._truncated, dataset["truncated"])
         if "hold_streak" in dataset:
             put(self._hold_streak, dataset["hold_streak"])
+        else:
+            obs = np.asarray(dataset["observations"])
+            if obs.ndim >= 2 and obs.shape[-1] == 59:
+                from kitchen import kitchen_hold_streak_from_actions
+
+                put(
+                    self._hold_streak,
+                    kitchen_hold_streak_from_actions(
+                        dataset["actions"],
+                        dataset["terminated"],
+                        dataset["truncated"],
+                    ),
+                )
         self._curr_size = n
         self._ptr = 0 if n == self._size else n
 

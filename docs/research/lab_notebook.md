@@ -1634,6 +1634,6 @@ load **19**，GPU0/7 有别人的显存。按「load 高时不加卡」这轮没
 
 ## 2026-09-25  第 186 轮
 
-回放加上可选列 `hold_streak`。采集：合爪 \(a_g<-0.10\) 则 \(\tau\leftarrow\tau+1\)，否则清零，回合结束也清零。`ioe_hold` 线上用 \(\min(\tau,8)/8\)；\(\tau=0\)（\(D_{\mathrm{off}}\) / 旧 npz）回退成门=1，避免线下样本被打成 \(1/8\)。`TRANSITION_KEYS` 没变，旧 dump 仍能读。不改 \(\mathcal{A}_{\mathrm{ext}}\)。
+回放加上可选列 `hold_streak`。采集：合爪 \(a_g<-0.10\) 则 \(\tau\leftarrow\tau+1\)，否则清零，回合结束也清零。`ioe_hold` 用 \(\min(\tau,8)/8\)。厨房 \(D_{\mathrm{off}}\) / 旧 59 维 npz 从顺序动作回放补 \(\tau\)（Minari 按回合拼接）；非厨房或缺列仍是 0，回退成门=1。`TRANSITION_KEYS` 没变。不改 \(\mathcal{A}_{\mathrm{ext}}\)。
 
 5090 load **14.4**（23 人），GPU0/7 仍是别人的作业（12729 / 11526 MiB），1/2/3/5 空。按「load 高时不加卡」只交代码、rsync，不开训。H2 仍未用带 \(\tau\) 的分数验证。终值表不动。

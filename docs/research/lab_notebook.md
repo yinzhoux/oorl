@@ -1661,4 +1661,7 @@ load 降到 **10.8**（随后 8.7）。GPU1 空，在上面开了 **一个** `io
 
 **`ihold_mean` / `ihold_pos_rate` 1999 个点全是 0。** `hold_streak` 均值 2.3，列在动，门没亮。厨房 yaml 开了 `state_normalization`，`data_out` 把观测 z-score 之后才进 `kitchen_ihold_gate`，握住球对的是原始 qpos，对不上。
 
-已改：`World.data_out` 留下 `observations_raw`，`ioe_hold` 用它打分。杀掉 GPU1 上这次等价于 IOE 的作业，同一张卡从 ckpt 重开。不碰 4/6/7，不加第二张卡。H2 仍未用真正的 \(I_{\mathrm{hold}}\) 验证。终值表不动。
+已改：`World.data_out` 留下 `observations_raw`，`ioe_hold` 用它打分。杀掉 GPU1 上这次等价于 IOE 的作业，同一张卡从 ckpt 重开为 [`qvutq1kq`](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/runs/qvutq1kq)。不碰 4/6/7，不加第二张卡。
+
+- 3663 步，79 it/s。53 个 log 点 `ihold_mean` **全大于 0**（均 0.014，最高 0.039；`ihold_pos_rate` 均 0.022，对上 \(D_{\mathrm{off}}\) 门占用 0.021）。
+- `ioe_nonfinite_rate=0`。起点 `eval/score` 663。H2 仍要等这条的 `eval_retrain`。终值表不动。

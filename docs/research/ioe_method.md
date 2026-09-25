@@ -339,4 +339,4 @@ I_{\mathrm{rest}}(s,a)=I_\pi(s,a)\cdot \sum_{i}\delta_i\,\max\bigl(0,\,d_{\mathr
 - 再铺半人马：H2 已在三个窗上失败。
 - 独立 H3 重训：in-loop `eval_retrain` 已经是同一 \(\mathcal{A}_{\mathrm{ext}}\) 换 \(D_{\mathrm{on}}\)。
 - 只改 \(I_\pi\) 的 clamp / RMS、不动 support 或混合项：解决不了「休息位上没有可打分的 \(z\)」。
-- 再接 \(I_{\mathrm{arrive}}\) / MK 后动作余弦 / 第二个状态球 / 30 步窗均技能 / 开环 80 步后缀 / +30 子目标球 / 占用过滤库的闭式 \(I_{\mathrm{gc}}\) / 锁态 \(p(z\mid s)\)：CPU 已否；1 步分会打亮默认技能。没环境验证不接线。
+- 再接 \(I_{\mathrm{arrive}}\) / MK 后动作余弦 / 第二个状态球 / 30 步窗均技能 / 开环 80 步后缀 / +30 子目标球 / 占用过滤库的闭式 \(I_{\mathrm{gc}}\) / 锁态 \(p(z\mid s)\) / 诱导开完微波炉不拿水壶：CPU 已否；1 步分会打亮默认技能，不拿水壶会砸 clip2。没环境验证不接线。

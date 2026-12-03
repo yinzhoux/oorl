@@ -97,7 +97,12 @@ def as_wandb_config(cfg) -> dict:
 
 
 def init_wandb(*, name: str, config):
-    run = wandb.init(
+    if config.wandb.use_swanlab:
+        import swanlab as log_backend
+    else:
+        log_backend = wandb
+
+    run = log_backend.init(
         project=config.wandb.project,
         name=name,
         config=as_wandb_config(config),

@@ -113,14 +113,33 @@ class Buffer:
         idx = torch.randint(low=0, high=self._curr_size, size=(batch_size,), device=self.buffer_device)
         terminated = self._terminated[idx].to(self.train_device)
         truncated = self._truncated[idx].to(self.train_device)
+
+        next_idx = torch.clamp(idx + 1, max=self._curr_size-1)
+        done = (terminated.bool() | truncated.bool())
+        not_valid = done.squeeze() | ((idx == next_idx).bool())
+        next_actions = self._actions[next_idx]
+        next_actions[not_valid, :] = 0
         return {
             "observations": self._observations[idx].to(self.train_device),
             "actions": self._actions[idx].to(self.train_device),
             "next_observations": self._next_observations[idx].to(self.train_device),
+            "next_actions": next_actions.to(self.train_device),
             "rewards": self._rewards[idx].to(self.train_device),
             "terminated": terminated,
             "truncated": truncated,
-            "done": (terminated.bool() | truncated.bool()).float(),
+            "done": done.float(),
+            "next_action_not_valid": not_valid.float()
+        }
+
+    def excellent_sample(self, batch_size):
+        assert batch_size <= self._curr_size
+        scores = self._rewards[:self._curr_size, 0]
+        idx = torch.topk(scores, batch_size, largest=True).indices
+
+        return {
+            "observations": self._observations[idx].to(self.train_device),
+            "actions": self._actions[idx].to(self.train_device),
+            "rewards": self._rewards[idx].to(self.train_device)
         }
 
 

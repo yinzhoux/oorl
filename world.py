@@ -134,6 +134,9 @@ class World:
     def sample_offline(self, batch_size: int):
         return self.sample(batch_size)
 
+    def sample_top_transitions(self, batch_size: int):
+        return self.data_out(self.buffer.excellent_sample(batch_size))
+
     def sample(self, batch_size: int):
         return self.data_out(self.buffer.sample(batch_size))
 

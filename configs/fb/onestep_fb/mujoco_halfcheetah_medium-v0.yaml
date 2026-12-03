@@ -12,7 +12,7 @@ train:
   total_updates: 1000000
   batch_size: 256
   log_freq: 50
-  eval_freq: 1000
+  eval_freq: 10000
   eval_episodes: 10
   time_sync_cuda: false
   inference_dataset_size: 1000

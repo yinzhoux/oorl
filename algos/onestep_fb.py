@@ -24,16 +24,16 @@ class AlgoConfig:
 
     # fb
     z_dim: int = 64
-    latents_task_ratio: float = 0.5
-    latent_norm: bool = True
-    norm_q_loss: bool = True
-    alpha: float = 0.3
+    latents_task_ratio: float = 0.5 # ratio of HER in training z
+    latent_norm: bool = True # sqrt(z_dim) norm
+    norm_q_loss: bool = True # norm q loss scale to 1
+    alpha: float = 0.3 # bc loss weight
     forward_hidden_dims = [256, 256, 256]
     backward_hidden_dims = [256, 256, 256]
     repr_agg: str = "mean" # or "min"
     q_agg: str = "mean" # or "min"
-    orth_coeff: float = 0.5
-    reward_temp: float = 1.0
+    orth_coeff: float = 0.5 # fb orth loss weight
+    reward_temp: float = 1.0 # inference param
 
     actor_lr: float = 3e-4
     fb_lr: float = 3e-4
@@ -77,6 +77,7 @@ class Agent:
             action_example=action_example,
             observation_example=observation_example,
             activation=cfg.activation,
+            layer_norm=True,
             hidden_dims=cfg.forward_hidden_dims,
             value_dim=cfg.z_dim,
             mode='fb'
@@ -86,6 +87,7 @@ class Agent:
             observation_example=observation_example,
             action_example=action_example,
             activation=cfg.activation,
+            layer_norm=True,
             hidden_dims=cfg.backward_hidden_dims,
             value_dim=cfg.z_dim
         ).to(device)

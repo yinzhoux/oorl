@@ -3,10 +3,16 @@ import torch.nn as nn
 from typing import Tuple, Optional
 
 
-def make_mlp(hidden_dims: Tuple[int], activation: nn.GELU):
+def make_mlp(
+        hidden_dims: Tuple[int], 
+        activation: nn.GELU,
+        layer_norm: bool = False
+    ):
     net = nn.Sequential()
     for i in range(len(hidden_dims) - 1):
         net.append(nn.Linear(hidden_dims[i], hidden_dims[i + 1]))
+        if layer_norm:
+            net.append(nn.LayerNorm(hidden_dims[i+1]))
         if i < len(hidden_dims) - 2:
             net.append(activation())
     return net

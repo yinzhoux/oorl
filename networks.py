@@ -152,6 +152,7 @@ class Critic(nn.Module):
         observation_example, 
         action_example,
         activation = nn.GELU,
+        layer_norm: bool = False,
         hidden_dims: Tuple[int] = [256, 256],
         value_dim: int = 1
     ):
@@ -162,7 +163,7 @@ class Critic(nn.Module):
             *hidden_dims, 
             value_dim
             ]
-        self.net = make_mlp(net_dims, activation)
+        self.net = make_mlp(net_dims, activation, layer_norm)
 
     def forward(self, observation, action):
         return self.net(torch.cat([observation, action], dim=-1))
@@ -174,14 +175,15 @@ class TwinCritic(nn.Module):
         observation_example,
         action_example,
         activation = nn.GELU,
+        layer_norm: bool = False,
         hidden_dims: Tuple[int] = [256, 256],
         value_dim: int = 1,
         mode: str = 'min' # or `mean`, `fb`
     ):
         super().__init__()
 
-        self.critic1 = Critic(observation_example, action_example, activation, hidden_dims, value_dim)
-        self.critic2 = Critic(observation_example, action_example, activation, hidden_dims, value_dim)
+        self.critic1 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
+        self.critic2 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
         self.mode = mode
 
         self.last_q1 = None

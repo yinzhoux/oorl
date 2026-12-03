@@ -42,6 +42,7 @@ AlgoCfg = (
 
 @dataclass
 class WandbCfg:
+    use_swanlab: bool = True
     project: str = "oorl"
     group: str = "offline"
     mode: str = "online"

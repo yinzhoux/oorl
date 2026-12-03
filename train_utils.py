@@ -110,12 +110,14 @@ def init_wandb(*, name: str, config):
         group=config.wandb.group,
         mode=config.wandb.mode,
     )
-    run.log_code(
-        ".",
-        include_fn=lambda path, root=None: str(path).endswith(".py"),
-        exclude_fn=lambda path, root=None: any(
-            part in str(path)
-            for part in (".venv", "__pycache__", ".ogbench", "/wandb/", "wandb/")
-        ),
-    )
+
+    if not config.wandb.use_swanlab:
+        run.log_code(
+            ".",
+            include_fn=lambda path, root=None: str(path).endswith(".py"),
+            exclude_fn=lambda path, root=None: any(
+                part in str(path)
+                for part in (".venv", "__pycache__", ".ogbench", "/wandb/", "wandb/")
+            ),
+        )
     return run

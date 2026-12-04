@@ -107,8 +107,12 @@ def main():
         if len(infos) != 0:
             run.log(data=as_log_dict(infos), step=update_cnt)
 
+    # save checkpoint
+    from pathlib import Path
+    path = Path(run.dir) / "ckpt.pt"
+    agent.save(path, cfg.train.total_updates)
+    
     run.finish()
-
 
 if __name__ == "__main__":
     main()

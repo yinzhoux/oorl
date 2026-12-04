@@ -306,3 +306,35 @@ class Agent:
                             )
                     return action
         return func
+
+    def save(self, path, step):
+        checkpoint = {
+            "step": step,
+            "actor": self.actor.state_dict(),
+            "forward": self.forward.state_dict(),
+            "backward": self.backward.state_dict(),
+            "forward_target": self.forward_target.state_dict(),
+            "backward_target": self.backward_target.state_dict(),
+            "actor_opt": self.actor_optimizer.state_dict(),
+            "fb_opt": self.fb_optimizer.state_dict(),
+            "cfg": self.cfg
+        }
+        torch.save(checkpoint, path)
+
+    def load(self, path, device="cuda"):
+        checkpoint = torch.load(
+            path,
+            map_location=device,
+            weights_only=False,
+        )
+
+        self.actor.load_state_dict(checkpoint["actor"])
+        self.forward.load_state_dict(checkpoint["forward"])
+        self.backward.load_state_dict(checkpoint["backward"])
+        self.forward_target.load_state_dict(checkpoint["forward_target"])
+        self.backward_target.load_state_dict(checkpoint["backward_target"])
+
+        self.actor_optimizer.load_state_dict(checkpoint["actor_opt"])
+        self.fb_optimizer.load_state_dict(checkpoint["fb_opt"])
+
+        return checkpoint["step"]

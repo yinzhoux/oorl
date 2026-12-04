@@ -15,7 +15,7 @@ train:
   eval_freq: 10000
   eval_episodes: 10
   time_sync_cuda: false
-  inference_dataset_size: 1000
+  inference_dataset_size: 10000
 wandb:
   use_swanlab: true
   project: oorl
@@ -27,15 +27,17 @@ algo:
   gamma: 0.99
   tau: 0.005
   z_dim: 64
-  forward_hidden_dims: [256, 256, 256]
-  backward_hidden_dims: [256, 256, 256]
-
+  latents_task_ratio: 0.5
+  latent_norm: true
+  norm_q_loss: true
+  alpha: 1.0
+  repr_agg: mean
+  q_agg: mean
+  orth_coeff: 1.0
+  reward_temp: 10.0
   actor_lr: 0.0003
   fb_lr: 0.0003
-  
   actor_delayed: 1
-  critic_mode: fb
-  
   fused_adam: true
   zero_grad_set_to_none: true
   compile_nets: true

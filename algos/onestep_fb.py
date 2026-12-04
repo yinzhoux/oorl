@@ -28,8 +28,8 @@ class AlgoConfig:
     latent_norm: bool = True # sqrt(z_dim) norm
     norm_q_loss: bool = True # norm q loss scale to 1
     alpha: float = 0.3 # bc loss weight
-    forward_hidden_dims = [256, 256, 256]
-    backward_hidden_dims = [256, 256, 256]
+    forward_hidden_dims = [1024, 1024, 1024]
+    backward_hidden_dims = [512, 512]
     repr_agg: str = "mean" # or "min"
     q_agg: str = "mean" # or "min"
     orth_coeff: float = 0.5 # fb orth loss weight
@@ -212,7 +212,7 @@ class Agent:
         orth_diag_loss = -torch.diag(covariance).mean()
         orth_off_diag_loss = 0.5 * torch.sum((covariance * (1 - I))** 2, dim=-1) / (batch_size - 1)
         orth_off_diag_loss = orth_off_diag_loss.mean()
-        orth_loss = orth_diag_loss = orth_off_diag_loss
+        orth_loss = orth_diag_loss + orth_off_diag_loss
         
         loss = repr_loss + self.cfg.orth_coeff * orth_loss
         return loss, {
@@ -233,8 +233,7 @@ class Agent:
         latents = self.sample_latents(batch)
         q_actions = self._action(observations, latents)
 
-        with torch.no_grad():
-            _ = self.forward(observations, q_actions)
+        self.forward(observations, q_actions)
         
         forward_repr = torch.stack((self.forward.last_q1, self.forward.last_q2))
         qs = torch.einsum("eik, ik -> ei", forward_repr, latents)
@@ -249,7 +248,7 @@ class Agent:
         bc_loss = -log_probs.mean()
         q_loss = -q.mean()
         if self.cfg.norm_q_loss:
-            q_loss = q_loss / scalar(q_loss)
+            q_loss = q_loss / scalar(q_loss).abs().clamp(min=1e-8)
 
         actor_loss = q_loss + self.cfg.alpha * bc_loss
         return actor_loss, {

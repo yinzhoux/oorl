@@ -9,9 +9,17 @@ from buffer import TRANSITION_KEYS, Buffer
 @dataclass
 class WorldCfg:
     # fields will be overriden by main script.
-    suite: str = "minari"  # ogbench | minari | gym
+    suite: str = "minari"  # ogbench | minari | gym | dmcontrol
     task_name: str = "mujoco/halfcheetah/medium-v0"
     dataset_dir: str = "./.ogbench"
+
+    # exorl
+    exorl_dataset_dir: str = "./.exorl"
+    exorl_domain_name: str = "walker"
+    exorl_task_name: str = "walk"
+    exorl_agent: str = "rnd" # rnd, proto
+    exorl_num_episodes: int = 2
+
     max_episode_steps: int = 1000  # gym only
     buffer_size: int = 1000000  # gym / online circular buffer
 
@@ -33,16 +41,28 @@ class World:
         self._obs_mean = None
         self._obs_std = None
 
-        if cfg.suite in ("ogbench", "minari"):
+        if cfg.suite in ("ogbench", "minari", "dmcontrol"):
             self._init_offline()
         elif cfg.suite == "gym":
             self._init_gym()
         else:
-            raise ValueError(f"Unknown suite {cfg.suite}. Use 'ogbench', 'minari', or 'gym'.")
+            raise ValueError(f"Unknown suite {cfg.suite}. Use 'ogbench', 'minari', 'dmcontrol', or 'gym'.")
 
+    def change_task(self, task):
+        if self.cfg.suite == "dmcontrol":
+            from dm_control.suite import load
+            eval_env = load(
+                domain_name=self.cfg.exorl_domain_name,
+                task_name=task,
+                environment_kwargs={"flat_observation": True}
+            )
+
+            self.eval_env = wrap_dmcontrol_env(eval_env)
+        else:
+            raise RuntimeError(f"Suite {self.cfg.suite} does not support task change.")
 
     def _init_offline(self):
-        env, eval_env, raw = _load(self.cfg.suite, self.cfg.task_name, self.cfg.dataset_dir)
+        env, eval_env, raw = _load(self.cfg)
         dataset = _canonicalize(raw)
         dataset["rewards"] = _as_col(_train_reward(self.cfg.suite, self.cfg.task_name, dataset["rewards"]))
         missing = [k for k in TRANSITION_KEYS if k not in dataset]
@@ -60,6 +80,9 @@ class World:
             train_device=self.cfg.train_device,
             buffer_device=self.cfg.buffer_device,
         )
+        if self.cfg.suite == "dmcontrol":
+            self.buffer.attach_physics_info(dataset)
+
         if self.cfg.state_normalization:
             self._fit_obs_norm(dataset)
 
@@ -302,7 +325,7 @@ def _canonicalize(raw: dict) -> dict:
             f"keys={list(raw.keys())}"
         )
 
-    return {
+    storage = {
         "observations": observations,
         "actions": actions,
         "next_observations": next_observations,
@@ -311,6 +334,11 @@ def _canonicalize(raw: dict) -> dict:
         "truncated": truncated,
     }
 
+    if "physics" in raw and "next_physics" in raw:
+        storage["physics"] = raw["physics"]
+        storage["next_physics"] = raw["next_physics"]
+
+    return storage
 
 def _minari_to_transitions(dataset) -> dict:
     obs_list, act_list, next_list, rew_list, term_list, trunc_list = [], [], [], [], [], []
@@ -350,7 +378,10 @@ def _minari_to_transitions(dataset) -> dict:
     }
 
 
-def _load(suite: str, task_name: str, dataset_dir: str):
+def _load(cfg):
+    suite = cfg.suite
+    task_name = cfg.task_name
+    dataset_dir = cfg.dataset_dir
     if suite == "ogbench":
         import ogbench
         env, train_dataset, _val_dataset = ogbench.make_env_and_datasets(
@@ -376,4 +407,68 @@ def _load(suite: str, task_name: str, dataset_dir: str):
         eval_env = _maybe_flatten_obs_env(eval_env)
         return env, eval_env, _minari_to_transitions(dataset)
 
-    raise ValueError(f"Unknown suite {suite}. Use 'ogbench' or 'minari'.")
+    if suite == "dmcontrol":
+        domain_name = cfg.exorl_domain_name
+        task_name = cfg.exorl_task_name
+        from dm_control.suite import load
+        env = load(
+            domain_name=domain_name,
+            task_name=task_name,
+            environment_kwargs={"flat_observation": True}
+        )
+
+        eval_env = load(
+            domain_name=domain_name,
+            task_name=task_name,
+            environment_kwargs={"flat_observation": True}
+        )
+
+        # load exorl dataset
+        exorl_agent = cfg.exorl_agent
+        exorl_dataset_dir = cfg.exorl_dataset_dir
+        num_episodes = cfg.exorl_num_episodes
+
+        dataset = {
+            "observations": [],
+            "actions": [],
+            "physics": [],
+            "next_observations": [],
+            "rewards": [], # always zero
+            "terminated": [],
+            "truncated": [], # always false
+            "next_physics": []
+        }
+
+        from pathlib import Path
+        path = Path(exorl_dataset_dir) / f"{domain_name}/{exorl_agent}/buffer"
+        assert path.exists(), f"path {path} do exists."
+        print(f"Exorl Data Path: {path}")
+        files = list(path.glob("*.npz"))
+        num_episodes = min(num_episodes, len(files))
+        print(f"Loading {num_episodes} episodes from all {len(files)} episodes.")
+        from tqdm import tqdm
+        for i in tqdm(range(num_episodes), desc="loading exorl dataset"):
+            f = files[i]
+            data = np.load(str(f))
+            dataset["observations"].append(data["observation"][:-1].astype(np.float32))
+            dataset["actions"].append(data["action"][1:].astype(np.float32))
+            dataset["physics"].append(data["physics"][:-1])
+            dataset["next_observations"].append(data["observation"][1:].astype(np.float32))
+            terminated = np.array(1 - data["discount"][1:], dtype=np.bool)
+            dataset["rewards"].append(np.zeros_like(terminated, dtype=np.float32))
+            dataset["terminated"].append(np.array(1 - data["discount"][1:], dtype=np.bool))
+            dataset["truncated"].append(np.zeros_like(terminated, dtype=np.bool))
+            dataset["next_physics"].append(data["physics"][1:])
+
+        for k in dataset:
+            dataset[k] = np.concat(dataset[k])
+        return wrap_dmcontrol_env(env), wrap_dmcontrol_env(eval_env), dataset
+        
+    raise ValueError(f"Unknown suite {suite}. Use 'ogbench', dmcontrol, or 'minari'.")
+
+
+def wrap_dmcontrol_env(env):
+    import shimmy
+    env = shimmy.DmControlCompatibilityV0(env)
+    env = _maybe_flatten_obs_env(env)
+    return env

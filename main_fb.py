@@ -26,19 +26,6 @@ def main():
         action_space=world.action_space,
     )
 
-    # print("debug")
-    # import torch
-    # obs = world.observation_example
-    # obs = torch.from_numpy(obs).unsqueeze(dim=0).to(agent.device)
-    # z = agent.sample_z(1).to(agent.device)
-    # act = agent._action(obs, z)
-    # print(f'actor output: {act}, shape: {act.shape}')
-    # agent.forward(obs, act)
-    # print(f'forward output: {agent.forward.last_q1}/n{agent.forward.last_q2}')
-    # b = agent.backward(obs, act)
-    # print(f'backward output: {b}')
-    # exit()
-
     run = init_wandb(name=run_name, config=cfg)
 
     loop_stats = TimeStats(sync_cuda=cfg.train.time_sync_cuda)

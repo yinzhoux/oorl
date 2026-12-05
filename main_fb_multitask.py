@@ -101,7 +101,13 @@ def main():
                     )
                     for k, v in info.items():
                         infos[f"{task}_{k}"] = v
-
+            
+            if cfg.train.save_ckpt:
+                # save checkpoint
+                from pathlib import Path
+                path = Path(run.dir) / f"ckpt_{update_cnt}.pt"
+                agent.save(path, cfg.train.total_updates)
+                
             infos.update(loop_stats.flush())
 
         if len(infos) != 0:
@@ -109,7 +115,7 @@ def main():
 
     # save checkpoint
     from pathlib import Path
-    path = Path(run.dir) / "ckpt.pt"
+    path = Path(run.dir) / "ckpt_final.pt"
     agent.save(path, cfg.train.total_updates)
     
     run.finish()

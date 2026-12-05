@@ -23,7 +23,8 @@ from algos import (
     sac,
     td3,
     td3_bc,
-    onestep_fb
+    onestep_fb,
+    ifb
 )
 from world import WorldCfg
 
@@ -39,6 +40,7 @@ AlgoCfg = (
     | Annotated[td3_bc.AlgoConfig, subcommand("td3_bc")]
     | Annotated[recap.AlgoConfig, subcommand("recap")]
     | Annotated[onestep_fb.AlgoConfig, subcommand("onstep_fb")]
+    | Annotated[ifb.AlgoConfig, subcommand("ifb")]
 )
 
 
@@ -71,6 +73,7 @@ class FBTrainCfg:
     log_freq: int = 50
     eval_freq: int = 10_000
     eval_episodes: int = 10
+    save_ckpt: bool = True
     time_sync_cuda: bool = False
     inference_dataset_size: int = 10000
 

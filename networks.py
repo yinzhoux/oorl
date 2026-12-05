@@ -208,12 +208,14 @@ class ValueNet(nn.Module):
         self,
         observation_example, 
         activation = nn.GELU,
-        hidden_dims: Tuple[int] = [256, 256]
+        hidden_dims: Tuple[int] = [256, 256],
+        layer_norm: bool = False,
+        value_dim: int = 1
     ):
         super().__init__()
 
-        net_dims = [observation_example.shape[0], *hidden_dims, 1]
-        self.net = make_mlp(net_dims, activation)
+        net_dims = [observation_example.shape[0], *hidden_dims, value_dim]
+        self.net = make_mlp(net_dims, activation, layer_norm=layer_norm)
 
     def forward(self, observation):
         return self.net(observation)

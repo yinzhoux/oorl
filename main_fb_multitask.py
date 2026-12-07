@@ -106,7 +106,7 @@ def main():
                 # save checkpoint
                 from pathlib import Path
                 path = Path(run.dir) / f"ckpt_{update_cnt}.pt"
-                agent.save(path, cfg.train.total_updates)
+                agent.save(path, i)
                 
             infos.update(loop_stats.flush())
 

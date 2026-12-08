@@ -1,7 +1,8 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from typing import Tuple
-
+import math
 from network_utils import apply_action_post_process, log_prob_for_action, make_mlp
 
 
@@ -152,12 +153,42 @@ class Critic(nn.Module):
         observation_example, 
         action_example,
         activation = nn.GELU,
-        hidden_dims: Tuple[int] = [256, 256]
+        layer_norm: bool = False,
+        hidden_dims: Tuple[int] = [256, 256],
+        value_dim: int = 1
     ):
         super().__init__()
 
-        net_dims = [observation_example.shape[0] + action_example.shape[0], *hidden_dims, 1]
-        self.net = make_mlp(net_dims, activation)
+        net_dims = [
+            observation_example.shape[0] + action_example.shape[0], 
+            *hidden_dims, 
+            value_dim
+            ]
+        self.net = make_mlp(net_dims, activation, layer_norm)
+
+    def forward(self, observation, action):
+        return self.net(torch.cat([observation, action], dim=-1))
+
+
+class Backward(nn.Module):
+    def __init__(
+        self,
+        observation_example, 
+        action_example,
+        activation = nn.GELU,
+        layer_norm: bool = True,
+        final_norm: bool = True,
+        hidden_dims: Tuple[int] = [256, 256],
+        value_dim: int = 1
+    ):
+        super().__init__()
+
+        net_dims = [
+            observation_example.shape[0] + action_example.shape[0], 
+            *hidden_dims, 
+            value_dim
+            ]
+        self.net = make_mlp(net_dims, activation, layer_norm, final_norm)
 
     def forward(self, observation, action):
         return self.net(torch.cat([observation, action], dim=-1))
@@ -169,13 +200,15 @@ class TwinCritic(nn.Module):
         observation_example,
         action_example,
         activation = nn.GELU,
+        layer_norm: bool = False,
         hidden_dims: Tuple[int] = [256, 256],
-        mode: str = 'min' # or `mean`
+        value_dim: int = 1,
+        mode: str = 'min' # or `mean`, `fb`
     ):
         super().__init__()
 
-        self.critic1 = Critic(observation_example, action_example, activation, hidden_dims)
-        self.critic2 = Critic(observation_example, action_example, activation, hidden_dims)
+        self.critic1 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
+        self.critic2 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
         self.mode = mode
 
         self.last_q1 = None
@@ -191,6 +224,8 @@ class TwinCritic(nn.Module):
             return torch.min(twinkle, dim=-1, keepdim=True).values
         elif self.mode == "mean":
             return torch.mean(twinkle, dim=-1, keepdim=True)
+        else: # use last_q1, last_q2 directly.
+            return None
 
 
 class ValueNet(nn.Module):
@@ -198,12 +233,14 @@ class ValueNet(nn.Module):
         self,
         observation_example, 
         activation = nn.GELU,
-        hidden_dims: Tuple[int] = [256, 256]
+        hidden_dims: Tuple[int] = [256, 256],
+        layer_norm: bool = False,
+        value_dim: int = 1
     ):
         super().__init__()
 
-        net_dims = [observation_example.shape[0], *hidden_dims, 1]
-        self.net = make_mlp(net_dims, activation)
+        net_dims = [observation_example.shape[0], *hidden_dims, value_dim]
+        self.net = make_mlp(net_dims, activation, layer_norm=layer_norm)
 
     def forward(self, observation):
         return self.net(observation)

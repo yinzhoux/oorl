@@ -10,6 +10,8 @@ from . import iql
 from . import ooo_iql
 from . import recap
 from . import td3_bc
+from . import onestep_fb
+from . import ifb
 
 __all__ = [
     "ddpg",
@@ -22,6 +24,8 @@ __all__ = [
     "ooo_iql",
     "recap",
     "td3_bc",
+    "onestep_fb",
+    "ifb",
     "choose_algo",
     "make_agent",
 ]
@@ -47,6 +51,10 @@ def choose_algo(name: str):
         return recap
     elif name == 'td3_bc':
         return td3_bc
+    elif name == 'onestep_fb':
+        return onestep_fb
+    elif name == "ifb":
+        return ifb
     else:
         raise ValueError(f'Algorithm {name} is not supported now.')
 

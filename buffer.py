@@ -40,6 +40,31 @@ class Buffer:
         self._curr_size = 0
         self._size = size
         self._frozen = False
+        self._has_physics = False
+
+
+    def zeros_from_example(self, example, size):
+        example = np.asarray(example)
+        return torch.zeros((size, *example.shape), dtype=torch.float32, device=self.buffer_device)
+
+    def attach_physics_info(self, dataset):
+        if "physics" in dataset and "next_physics" in dataset:
+            n, pdim = dataset["physics"].shape
+            assert n == self._size
+
+            p_example = dataset["physics"][0]
+            self._physics = self.zeros_from_example(p_example, n)
+            self._next_physics = self.zeros_from_example(p_example, n)
+        
+            def put(dst, src):
+                t = torch.as_tensor(np.asarray(src, dtype=np.float32), device=self.buffer_device)
+                if t.ndim == 1:
+                    t = t.unsqueeze(-1)
+                dst[:n] = t
+
+            put(self._physics, dataset["physics"])
+            put(self._next_physics, dataset["next_physics"])
+            self._has_physics = True            
 
     @classmethod
     def from_dataset(cls, dataset: dict, *, train_device: str, buffer_device: str = "cpu"):
@@ -97,6 +122,9 @@ class Buffer:
     def append(self, observation, action, next_observation, reward, terminated, truncated):
         if self._frozen:
             raise RuntimeError("Cannot append to a frozen dataset buffer")
+        if self._has_physics:
+            raise RuntimeError("Append to a buffer with physics is undefined.")
+
         i = self._ptr
         self._put_row(self._observations, observation, i)
         self._put_row(self._next_observations, next_observation, i)
@@ -111,16 +139,41 @@ class Buffer:
         if self._curr_size == 0:
             raise RuntimeError("Cannot sample from an empty buffer")
         idx = torch.randint(low=0, high=self._curr_size, size=(batch_size,), device=self.buffer_device)
-        terminated = self._terminated[idx].to(self.train_device)
-        truncated = self._truncated[idx].to(self.train_device)
-        return {
+        terminated = self._terminated[idx].to(self.buffer_device)
+        truncated = self._truncated[idx].to(self.buffer_device)
+
+        next_idx = torch.clamp(idx + 1, max=self._curr_size-1)
+        done = (terminated.bool() | truncated.bool())
+        not_valid = done.squeeze() | ((idx == next_idx).bool())
+        next_actions = self._actions[next_idx]
+        next_actions[not_valid, :] = 0
+        batch = {
             "observations": self._observations[idx].to(self.train_device),
             "actions": self._actions[idx].to(self.train_device),
             "next_observations": self._next_observations[idx].to(self.train_device),
+            "next_actions": next_actions.to(self.train_device),
             "rewards": self._rewards[idx].to(self.train_device),
-            "terminated": terminated,
-            "truncated": truncated,
-            "done": (terminated.bool() | truncated.bool()).float(),
+            "terminated": terminated.to(self.train_device),
+            "truncated": truncated.to(self.train_device),
+            "done": done.float().to(self.train_device),
+            "next_action_not_valid": not_valid.float().to(self.train_device)
+        }
+
+        if self._has_physics:
+            batch["physics"] = self._physics[idx].to(self.train_device)
+            batch["next_physics"] = self._next_physics[idx].to(self.train_device)
+
+        return batch
+
+    def excellent_sample(self, batch_size):
+        assert batch_size <= self._curr_size
+        scores = self._rewards[:self._curr_size, 0]
+        idx = torch.topk(scores, batch_size, largest=True).indices
+
+        return {
+            "observations": self._observations[idx].to(self.train_device),
+            "actions": self._actions[idx].to(self.train_device),
+            "rewards": self._rewards[idx].to(self.train_device)
         }
 
 

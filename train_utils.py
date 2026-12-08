@@ -97,7 +97,12 @@ def as_wandb_config(cfg) -> dict:
 
 
 def init_wandb(*, name: str, config):
-    run = wandb.init(
+    if config.wandb.use_swanlab:
+        import swanlab as log_backend
+    else:
+        log_backend = wandb
+
+    run = log_backend.init(
         project=config.wandb.project,
         name=name,
         config=as_wandb_config(config),
@@ -105,12 +110,14 @@ def init_wandb(*, name: str, config):
         group=config.wandb.group,
         mode=config.wandb.mode,
     )
-    run.log_code(
-        ".",
-        include_fn=lambda path, root=None: str(path).endswith(".py"),
-        exclude_fn=lambda path, root=None: any(
-            part in str(path)
-            for part in (".venv", "__pycache__", ".ogbench", "/wandb/", "wandb/")
-        ),
-    )
+
+    if not config.wandb.use_swanlab:
+        run.log_code(
+            ".",
+            include_fn=lambda path, root=None: str(path).endswith(".py"),
+            exclude_fn=lambda path, root=None: any(
+                part in str(path)
+                for part in (".venv", "__pycache__", ".ogbench", "/wandb/", "wandb/")
+            ),
+        )
     return run

@@ -23,6 +23,8 @@ from algos import (
     sac,
     td3,
     td3_bc,
+    onestep_fb,
+    ifb
 )
 from world import WorldCfg
 
@@ -37,16 +39,24 @@ AlgoCfg = (
     | Annotated[td3.AlgoConfig, subcommand("td3")]
     | Annotated[td3_bc.AlgoConfig, subcommand("td3_bc")]
     | Annotated[recap.AlgoConfig, subcommand("recap")]
+    | Annotated[onestep_fb.AlgoConfig, subcommand("onstep_fb")]
+    | Annotated[ifb.AlgoConfig, subcommand("ifb")]
 )
 
 
+# wandb/swanlab config
+# ============================
 @dataclass
 class WandbCfg:
+    use_swanlab: bool = True
     project: str = "oorl"
     group: str = "offline"
     mode: str = "online"
+# ============================
 
 
+# training schedule config
+# ============================
 @dataclass
 class OfflineTrainCfg:
     total_updates: int = 1_000_000
@@ -56,6 +66,16 @@ class OfflineTrainCfg:
     eval_episodes: int = 10
     time_sync_cuda: bool = False
 
+@dataclass
+class FBTrainCfg:
+    total_updates: int = 1_000_000
+    batch_size: int = 256
+    log_freq: int = 50
+    eval_freq: int = 10_000
+    eval_episodes: int = 10
+    save_ckpt: bool = True
+    time_sync_cuda: bool = False
+    inference_dataset_size: int = 10000
 
 @dataclass
 class OnlineTrainCfg:
@@ -83,8 +103,11 @@ class O2OTrainCfg:
     eval_freq: int = 10_000
     eval_episodes: int = 10
     time_sync_cuda: bool = False
+# ============================
 
 
+# world/env config
+# ============================
 def _offline_world() -> WorldCfg:
     return WorldCfg(
         suite="minari",
@@ -94,6 +117,14 @@ def _offline_world() -> WorldCfg:
         state_normalization=True,
     )
 
+def _fb_world() -> WorldCfg:
+    return WorldCfg(
+        suite="minari",
+        task_name="mujoco/walker2d/expert-v0",
+        train_device="cuda",
+        buffer_device="cuda",
+        state_normalization=True,
+    )
 
 def _online_world() -> WorldCfg:
     return WorldCfg(
@@ -114,8 +145,11 @@ def _o2o_world() -> WorldCfg:
         buffer_device="cuda",
         buffer_size=1_000_000,
     )
+# ============================
 
 
+# config intergration
+# ============================
 @dataclass
 class OfflineConfig:
     """Offline training. Extra flags: --algo NAME --task NAME, --config PATH.yaml, --dump-config PATH.yaml."""
@@ -124,6 +158,15 @@ class OfflineConfig:
     train: OfflineTrainCfg = field(default_factory=OfflineTrainCfg)
     wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="offline"))
     algo: AlgoCfg = field(default_factory=iql.AlgoConfig)
+
+
+@dataclass
+class FBConfig:
+
+    world: WorldCfg = field(default_factory=_fb_world)
+    train: FBTrainCfg = field(default_factory=FBTrainCfg)
+    wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="fb"))
+    algo: AlgoCfg = field(default_factory=onestep_fb.AlgoConfig)
 
 
 @dataclass
@@ -154,6 +197,7 @@ class OOOConfig:
     train: O2OTrainCfg = field(default_factory=O2OTrainCfg)
     wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="ooo"))
     algo: AlgoCfg = field(default_factory=ooo_iql.AlgoConfig)
+# ============================
 
 
 def _is_yaml_value(v: Any) -> bool:
@@ -235,11 +279,12 @@ _MODE_DIR = {
     "OnlineConfig": "online",
     "O2OConfig": "o2o",
     "OOOConfig": "ooo",
+    "FBConfig": "fb"
 }
 
 
 def yaml_path(config_cls, algo_name: str, task_name: str) -> Path:
-    """configs/{offline|online|o2o}/{algo}/{task with / → _}.yaml"""
+    """configs/{offline|online|o2o|fb}/{algo}/{task with / → _}.yaml"""
     mode = _MODE_DIR[config_cls.__name__]
     stem = task_name.replace("/", "_")
     if stem.endswith(".yaml"):

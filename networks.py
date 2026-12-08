@@ -1,7 +1,8 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from typing import Tuple
-
+import math
 from network_utils import apply_action_post_process, log_prob_for_action, make_mlp
 
 
@@ -164,6 +165,30 @@ class Critic(nn.Module):
             value_dim
             ]
         self.net = make_mlp(net_dims, activation, layer_norm)
+
+    def forward(self, observation, action):
+        return self.net(torch.cat([observation, action], dim=-1))
+
+
+class Backward(nn.Module):
+    def __init__(
+        self,
+        observation_example, 
+        action_example,
+        activation = nn.GELU,
+        layer_norm: bool = True,
+        final_norm: bool = True,
+        hidden_dims: Tuple[int] = [256, 256],
+        value_dim: int = 1
+    ):
+        super().__init__()
+
+        net_dims = [
+            observation_example.shape[0] + action_example.shape[0], 
+            *hidden_dims, 
+            value_dim
+            ]
+        self.net = make_mlp(net_dims, activation, layer_norm, final_norm)
 
     def forward(self, observation, action):
         return self.net(torch.cat([observation, action], dim=-1))

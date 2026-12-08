@@ -42,6 +42,9 @@ algo:
   orth_coeff: 0.1
   reward_temp: 10.0
   expectile_f: 0.75
+  use_target_G: false
+  weight_temperature: 0.05
+  backwar_final_norm: true
   actor_lr: 0.0003
   fb_lr: 0.0003
   G_lr: 0.0003

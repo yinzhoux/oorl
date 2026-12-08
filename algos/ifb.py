@@ -13,45 +13,49 @@ import math
 from dataclasses import dataclass
 
 from network_utils import clamp
-from networks import BackboneSharedStochasticActor, TwinCritic, Critic, ValueNet
+from networks import BackboneSharedStochasticActor, TwinCritic, Critic, Backward, ValueNet
 from train_utils import TimeStats, scalar
 
 @dataclass
 class AlgoConfig:
-    name: str = "ifb"
-    gamma: float = 0.99
-    tau: float = 0.005 # polyak average parameter
+    name:                 str = "ifb"
+    gamma:              float = 0.99
+    tau:                float = 0.005 # polyak average parameter
 
     # fb
-    z_dim: int = 64
+    z_dim:                int = 64
     latents_task_ratio: float = 0.5 # ratio of HER in training z
-    latent_norm: bool = True # sqrt(z_dim) norm
-    norm_q_loss: bool = True # norm q loss scale to 1
-    alpha: float = 0.3 # bc loss weight
-    forward_hidden_dims = [1024, 1024, 1024]
-    G_hidden_dims = [1024, 1024, 1024]
-    backward_hidden_dims = [512, 512]
-    repr_agg: str = "mean" # or "min"
-    q_agg: str = "mean" # or "min"
-    orth_coeff: float = 0.5 # fb orth loss weight
-    reward_temp: float = 1.0 # inference param
-    expectile_f: float = 0.5
+    latent_norm:         bool = True # sqrt(z_dim) norm
+    norm_q_loss:         bool = True # norm q loss scale to 1
+    alpha:              float = 0.3 # bc loss weight
+    forward_hidden_dims       = [1024, 1024, 1024]
+    G_hidden_dims             = [1024, 1024, 1024]
+    backward_hidden_dims      = [512, 512]
 
-    actor_lr: float = 3e-4
-    fb_lr: float = 3e-4
-    G_lr: float = 3e-4
-    activation = nn.GELU
+    use_target_G:        bool = False
+    repr_agg:             str = "mean" # or "min"
+    q_agg:                str = "mean" # or "min"
+    orth_coeff:         float = 0.5 # fb orth loss weight
+    reward_temp:        float = 1.0 # inference param
+    expectile_f:        float = 0.5
+    weight_temperature: float = 0.05
+    backward_final_norm: bool = False
+
+    actor_lr:           float = 3e-4
+    fb_lr:              float = 3e-4
+    G_lr:               float = 3e-4
+    activation                = nn.GELU
 
     # policy update delayed trick.
-    actor_delayed: int = 1
+    actor_delayed:        int = 1
 
-    actor_hidden_dims = [256, 256, 256]
+    actor_hidden_dims         = [256, 256, 256]
     actor_post_process: Optional[Callable] = clamp  # None | torch.tanh | network_utils.clamp
 
     # computation accel.
-    fused_adam: bool = True
+    fused_adam:          bool = True
     zero_grad_set_to_none: bool = True
-    compile_nets: bool = True
+    compile_nets:        bool = True
 
 
 class Agent:
@@ -94,7 +98,9 @@ class Agent:
             value_dim=cfg.z_dim
         ).to(device)
 
-        self.backward = Critic(
+        b_net = Critic if self.cfg.backward_final_norm else Backward
+        
+        self.backward = b_net(
             observation_example=observation_example,
             action_example=action_example,
             activation=cfg.activation,
@@ -105,6 +111,8 @@ class Agent:
 
         self.forward_target = copy.deepcopy(self.forward).to(device)
         self.backward_target = copy.deepcopy(self.backward).to(device)
+        if self.cfg.use_target_G:
+            self.G_target = copy.deepcopy(self.G).to(device)
 
         self.actor_optimizer = torch.optim.Adam(params=[
             {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
@@ -195,7 +203,10 @@ class Agent:
 
         # compute target measure
         with torch.no_grad():
-            target_forward = self.G(gc_next_observations)
+            if self.cfg.use_target_G:
+                target_forward = self.G_target(gc_next_observations)
+            else:
+                target_forward = self.G(gc_next_observations)
             target_backward = self.backward_target(observations, actions)
             target_succ_measures = torch.einsum("ij, kj -> ik", target_forward, target_backward)
 
@@ -227,6 +238,10 @@ class Agent:
         orth_loss = orth_diag_loss + orth_off_diag_loss
         
         loss = repr_loss + self.cfg.orth_coeff * orth_loss
+
+        if not collect_info:
+            return loss, {}
+
         return loss, {
             "train/repr_off_diag_loss": scalar(repr_off_diag_loss),
             "train/repr_diag_loss": scalar(repr_diag_loss),
@@ -238,7 +253,8 @@ class Agent:
             "train/succ_measure_max": scalar(succ_measures.max()),
         }
 
-    def g_loss1(self, batch, collect_info: bool = True):
+
+    def g_loss(self, batch, collect_info: bool = True):
         observations = batch["observations"]
         actions = batch["actions"]
         latents = batch["latents"]
@@ -246,43 +262,7 @@ class Agent:
         
         with torch.no_grad():
             self.forward_target(gc_observations, actions)
-            f1 = self.forward_target.last_q1
-            f2 = self.forward_target.last_q2
-            f = torch.stack((f1, f2))
-
-        q = torch.einsum("ebi, bi -> eb", f, latents)
-        if self.cfg.repr_agg == "mean":
-            q = torch.mean(q, dim=0)
-        elif self.cfg.repr_agg == "min":
-            q = torch.min(q, dim=0).values
-        else:
-            raise ValueError()
-
-        v = torch.einsum("bi, bi -> b", self.G(gc_observations), latents)
-        diff = q - v
-        weight = torch.where(diff > 0, self.cfg.expectile_f, 1 - self.cfg.expectile_f)
-        loss = (weight * diff.pow(2)).mean()
-        if not collect_info:
-            return loss, {}
-        info = {
-            "train/G_mean": scalar(v.mean()),
-            "train/G_std": scalar(v.std()),
-            "train/G_pos_rate": scalar((diff > 0).float().mean())
-        }
-        return loss, info
-
-    def g_loss2(self, batch, collect_info: bool = True):
-        observations = batch["observations"]
-        actions = batch["actions"]
-        latents = batch["latents"]
-        gc_observations = torch.concat([observations, latents], dim=-1)
-        
-        with torch.no_grad():
-            self.forward_target(gc_observations, actions)
-            f = (
-                self.forward_target.last_q1
-                + self.forward_target.last_q2
-            ) / 2
+            f = ( self.forward_target.last_q1 + self.forward_target.last_q2) / 2
 
         g = self.G(gc_observations)
 
@@ -299,33 +279,52 @@ class Agent:
 
         if not collect_info:
             return loss, {}
-        q = (f * latents).sum(dim=-1)
-        v = (g * latents).sum(dim=-1)
 
-        info = {
+        # collect logs.
+        info = {}
+        with torch.no_grad():
+            q = (f * latents).sum(dim=-1)
+            v = (g * latents).sum(dim=-1)
+            z_unit = torch.nn.functional.normalize(latents, dim=-1)
+            # decompose vector residual
+            diff_parallel = (diff * z_unit).sum(-1,keepdim=True) * z_unit
+            diff_perp = diff - diff_parallel
+            parallel_norm = diff_parallel.norm(dim=-1)
+            perp_norm = diff_perp.norm(dim=-1)
+            diff_norm = diff.norm(dim=-1)
+            adv_rms = adv.square().mean().sqrt()
+            threshold = 0.05 * adv_rms.clamp_min(1e-8)
+
+            near_zero = adv.abs() < threshold
+            near_zero_count = near_zero.sum().clamp(1)
+
+            tau = self.cfg.expectile_f
+            grad_jump = 2 * abs(2 * tau - 1) * perp_norm
+
+
+        info.update({
+            "train/G_adv_rms": scalar(adv_rms),
+            "train/G_adv_near_zero_rate": scalar(near_zero.float().mean()),
+            "train/G_residual_parallel": scalar(parallel_norm.square().mean()),
+            "train/G_residual_perp": scalar(perp_norm.square().mean()),
+            "train/G_residual_perp_ratio": scalar(perp_norm.square().mean()/ diff_norm.square().mean().clamp_min(1e-8)),
+            "train/G_near_zero_perp": scalar((near_zero * perp_norm).sum()/ near_zero_count),
+            "train/G_potential_grad_jump": scalar((near_zero * grad_jump).sum()/ near_zero_count),
+            "train/G_grad_jump_energy": scalar((near_zero * grad_jump.square()).mean()),
             "train/G_loss": scalar(loss),
             "train/G_mean": scalar(v.mean()),
             "train/F_q_mean": scalar(q.mean()),
-            "train/G_pos_rate": scalar(
-                (adv >= 0).float().mean()
-            ),
+            "train/G_pos_rate": scalar((adv >= 0).float().mean()),
             "train/adv_mean": scalar(adv.mean()),
             "train/adv_std": scalar(adv.std()),
-            "train/expectile_residual": scalar(
-                (weight * adv).mean()
-            ),
-            "train/vector_residual": scalar(
-                diff.norm(dim=-1).mean()
-            ),
-            "train/F_norm": scalar(
-                f.norm(dim=-1).mean()
-            ),
-            "train/G_norm": scalar(
-                g.norm(dim=-1).mean()
-            ),
-        }
+            "train/expectile_residual": scalar((weight * adv).mean()),
+            "train/vector_residual": scalar(diff.norm(dim=-1).mean()),
+            "train/F_norm": scalar(f.norm(dim=-1).mean()),
+            "train/G_norm": scalar(g.norm(dim=-1).mean()),
+            "train/F_norm_max": scalar(f.norm(dim=-1).max()),
+            "train/G_norm_max": scalar(g.norm(dim=-1).max()),
+        })
         return loss, info
-
 
     def actor_loss(self, batch, collect_info: bool = True):
         observations = batch["observations"]
@@ -352,6 +351,9 @@ class Agent:
             q_loss = q_loss / scalar(q_loss).abs().clamp(min=1e-8)
 
         actor_loss = q_loss + self.cfg.alpha * bc_loss
+
+        if not collect_info:
+            return actor_loss, {}
         return actor_loss, {
             "actor/bc_loss": scalar(bc_loss),
             "actor/q_loss": scalar(q_loss),
@@ -362,14 +364,13 @@ class Agent:
         }
 
 
-
     def update(self, batch, update_actor: bool = True, collect_info: bool = True):
         infos = {}
         self._critic_update += 1
         batch["latents"] = self.sample_latents(batch)
 
         with self.time_stats.span("G"):
-            G_loss, G_info = self.g_loss2(batch, collect_info=collect_info)
+            G_loss, G_info = self.g_loss(batch, collect_info=collect_info)
             self.G_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
             G_loss.backward()
             self.G_optimizer.step()
@@ -395,6 +396,9 @@ class Agent:
                 param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
             for param, param_target in zip(self.backward.parameters(), self.backward_target.parameters()):
                 param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+            if self.cfg.use_target_G:
+                for param, param_target in zip(self.G.parameters(), self.G_target.parameters()):
+                    param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
 
         return infos
 
@@ -431,6 +435,8 @@ class Agent:
             "G_opt": self.G_optimizer.state_dict(),
             "cfg": self.cfg
         }
+        if self.cfg.use_target_G:
+            checkpoint["G_target"] = self.G_target.state_dict()
         torch.save(checkpoint, path)
 
     def load(self, path, device="cuda"):
@@ -446,7 +452,8 @@ class Agent:
         self.G.load_state_dict(checkpoint["G"])
         self.forward_target.load_state_dict(checkpoint["forward_target"])
         self.backward_target.load_state_dict(checkpoint["backward_target"])
-
+        if self.cfg.use_target_G:
+            self.G_target.load_state_dict(checkpoint["G_target"])
         self.actor_optimizer.load_state_dict(checkpoint["actor_opt"])
         self.fb_optimizer.load_state_dict(checkpoint["fb_opt"])
         self.G_optimizer.load_state_dict(checkpoint["G_opt"])

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from networks import DeterministicActor, Critic
 from train_utils import TimeStats, as_log_dict, scalar
 
+
 @dataclass
 class AlgoConfig:
     name: str = "ddpg"
@@ -18,10 +19,12 @@ class AlgoConfig:
     critic_lr: float = 3e-4
     epsilon: float = 0.1
 
-    activation: Literal['relu', 'gelu'] = "gelu"
+    activation: Literal["relu", "gelu"] = "gelu"
 
     actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
-    actor_post_process: Literal['clamp', 'tanh', 'none'] = 'none'  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Literal["clamp", "tanh", "none"] = (
+        "none"  # None | torch.tanh | network_utils.clamp
+    )
 
     action_clamp: bool = False
     action_low: float = 0.0
@@ -36,11 +39,7 @@ class AlgoConfig:
 
 class Agent:
     def __init__(
-        self, 
-        observation_example,
-        action_example,
-        cfg: AlgoConfig,
-        device: str = "cpu"
+        self, observation_example, action_example, cfg: AlgoConfig, device: str = "cpu"
     ):
         self.cfg = cfg
         self.device = device
@@ -53,24 +52,28 @@ class Agent:
             observation_example=observation_example,
             post_process_module=actor_post_process,
             activation=activation,
-            hidden_dims=cfg.actor_hidden_dims
+            hidden_dims=cfg.actor_hidden_dims,
         ).to(device)
 
         self.critic = Critic(
             observation_example=observation_example,
             action_example=action_example,
             activation=activation,
-            hidden_dims=cfg.critic_hidden_dims
+            hidden_dims=cfg.critic_hidden_dims,
         ).to(device)
         self.actor_target = copy.deepcopy(self.actor).to(device)
         self.critic_target = copy.deepcopy(self.critic).to(device)
 
-        self.actor_optimizer = torch.optim.Adam(params=[
-            {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
-        ], fused=cfg.fused_adam)
-        self.critic_optimizer = torch.optim.Adam(params=[
-            {"params": self.critic.parameters(), "lr": self.cfg.critic_lr}
-        ], fused=cfg.fused_adam)
+        self.actor_optimizer = torch.optim.Adam(
+            params=[
+                {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
+            ],
+            fused=cfg.fused_adam,
+        )
+        self.critic_optimizer = torch.optim.Adam(
+            params=[{"params": self.critic.parameters(), "lr": self.cfg.critic_lr}],
+            fused=cfg.fused_adam,
+        )
 
         if cfg.compile_nets:
             self.actor = torch.compile(self.actor)
@@ -80,8 +83,9 @@ class Agent:
 
         self.time_stats = TimeStats()
 
-
-    def _action(self, observation, epsilon: float = 0, a_low: float = 0.0, a_high: float = 0.0):
+    def _action(
+        self, observation, epsilon: float = 0, a_low: float = 0.0, a_high: float = 0.0
+    ):
         mean_action = self.actor(observation)
         noise = torch.randn_like(mean_action)
         unclipped_action = mean_action + epsilon * noise
@@ -91,14 +95,15 @@ class Agent:
         else:
             return unclipped_action
 
-
     def compute_target(self, batch):
         # No noise on action when calculating target in DDPG.
         next_actions = self.actor_target(batch["next_observations"])
         next_values = self.critic_target(batch["next_observations"], next_actions)
-        target = batch["rewards"] + self.cfg.gamma * (1 - batch["terminated"]).float() * next_values
+        target = (
+            batch["rewards"]
+            + self.cfg.gamma * (1 - batch["terminated"]).float() * next_values
+        )
         return target, next_values, next_actions
-    
 
     def critic_loss(self, batch):
         with torch.no_grad():
@@ -117,7 +122,6 @@ class Agent:
         }
         return loss, info
 
-
     def actor_loss(self, batch):
         action = self.actor(batch["observations"])
         q = self.critic(batch["observations"], action)
@@ -128,7 +132,6 @@ class Agent:
             "train/policy_abs_action": scalar(action.abs().mean()),
         }
         return loss, info
-
 
     def update(self, batch):
         infos = {}
@@ -148,22 +151,34 @@ class Agent:
         infos.update(actor_info)
 
         with self.time_stats.span("target"):
-            for param, param_target in zip(self.actor.parameters(), self.actor_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + self.cfg.tau * param)
+            for param, param_target in zip(
+                self.actor.parameters(), self.actor_target.parameters()
+            ):
+                param_target.data.copy_(
+                    (1.0 - self.cfg.tau) * param_target + self.cfg.tau * param
+                )
 
-            for param, param_target in zip(self.critic.parameters(), self.critic_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+            for param, param_target in zip(
+                self.critic.parameters(), self.critic_target.parameters()
+            ):
+                param_target.data.copy_(
+                    (1.0 - self.cfg.tau) * param_target + param * self.cfg.tau
+                )
 
         return as_log_dict(infos)
-
 
     def get_rollout_policy(self, explore=True):
         def func(observation):
             if isinstance(observation, np.ndarray):
-                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+                observation = torch.from_numpy(observation).to(
+                    self.device, dtype=torch.float
+                )
             with torch.no_grad():
                 if explore:
-                    return self._action(observation, self.cfg.epsilon) # Exploration noise
+                    return self._action(
+                        observation, self.cfg.epsilon
+                    )  # Exploration noise
                 else:
                     return self._action(observation)
+
         return func

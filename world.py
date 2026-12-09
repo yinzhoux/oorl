@@ -17,7 +17,7 @@ class WorldCfg:
     exorl_dataset_dir: str = "./.exorl"
     exorl_domain_name: str = "walker"
     exorl_task_name: str = "walk"
-    exorl_agent: str = "rnd" # rnd, proto
+    exorl_agent: str = "rnd"  # rnd, proto
     exorl_num_episodes: int = 2
 
     max_episode_steps: int = 1000  # gym only
@@ -46,15 +46,18 @@ class World:
         elif cfg.suite == "gym":
             self._init_gym()
         else:
-            raise ValueError(f"Unknown suite {cfg.suite}. Use 'ogbench', 'minari', 'dmcontrol', or 'gym'.")
+            raise ValueError(
+                f"Unknown suite {cfg.suite}. Use 'ogbench', 'minari', 'dmcontrol', or 'gym'."
+            )
 
     def change_task(self, task):
         if self.cfg.suite == "dmcontrol":
             from dm_control.suite import load
+
             eval_env = load(
                 domain_name=self.cfg.exorl_domain_name,
                 task_name=task,
-                environment_kwargs={"flat_observation": True}
+                environment_kwargs={"flat_observation": True},
             )
 
             self.eval_env = wrap_dmcontrol_env(eval_env)
@@ -64,10 +67,14 @@ class World:
     def _init_offline(self):
         env, eval_env, raw = _load(self.cfg)
         dataset = _canonicalize(raw)
-        dataset["rewards"] = _as_col(_train_reward(self.cfg.suite, self.cfg.task_name, dataset["rewards"]))
+        dataset["rewards"] = _as_col(
+            _train_reward(self.cfg.suite, self.cfg.task_name, dataset["rewards"])
+        )
         missing = [k for k in TRANSITION_KEYS if k not in dataset]
         if missing:
-            raise ValueError(f"Canonical dataset missing {missing}. keys={list(dataset.keys())}")
+            raise ValueError(
+                f"Canonical dataset missing {missing}. keys={list(dataset.keys())}"
+            )
 
         self.training_env = env
         self.eval_env = eval_env
@@ -86,12 +93,15 @@ class World:
         if self.cfg.state_normalization:
             self._fit_obs_norm(dataset)
 
-
     def _init_gym(self):
         import gymnasium as gym
 
-        env = gym.make(id=self.cfg.task_name, max_episode_steps=self.cfg.max_episode_steps)
-        eval_env = gym.make(id=self.cfg.task_name, max_episode_steps=self.cfg.max_episode_steps)
+        env = gym.make(
+            id=self.cfg.task_name, max_episode_steps=self.cfg.max_episode_steps
+        )
+        eval_env = gym.make(
+            id=self.cfg.task_name, max_episode_steps=self.cfg.max_episode_steps
+        )
         env = _maybe_flatten_obs_env(env)
         eval_env = _maybe_flatten_obs_env(eval_env)
 
@@ -129,7 +139,9 @@ class World:
         std = np.where(std < self.cfg.obs_norm_eps, 1.0, std).astype(np.float32)
         self._obs_mean_np = mean.astype(np.float32)
         self._obs_std_np = std
-        self._obs_mean = torch.as_tensor(self._obs_mean_np, device=self.cfg.train_device)
+        self._obs_mean = torch.as_tensor(
+            self._obs_mean_np, device=self.cfg.train_device
+        )
         self._obs_std = torch.as_tensor(self._obs_std_np, device=self.cfg.train_device)
 
     def _norm_obs(self, obs):
@@ -189,7 +201,9 @@ class World:
     def eval(self, eval_policy, episode_cnt: int = 10, metric: str | None = None):
         metric = self.eval_metric if metric is None else metric
         if metric not in ("success_rate", "return"):
-            raise ValueError(f"Unknown eval metric {metric}. Use 'success_rate' or 'return'.")
+            raise ValueError(
+                f"Unknown eval metric {metric}. Use 'success_rate' or 'return'."
+            )
 
         observation, info = _env_reset(self.eval_env)
         cnt = 0
@@ -340,8 +354,16 @@ def _canonicalize(raw: dict) -> dict:
 
     return storage
 
+
 def _minari_to_transitions(dataset) -> dict:
-    obs_list, act_list, next_list, rew_list, term_list, trunc_list = [], [], [], [], [], []
+    obs_list, act_list, next_list, rew_list, term_list, trunc_list = (
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+    )
 
     for episode in dataset.iterate_episodes():
         obs = _flatten_obs_seq(episode.observations)
@@ -384,6 +406,7 @@ def _load(cfg):
     dataset_dir = cfg.dataset_dir
     if suite == "ogbench":
         import ogbench
+
         env, train_dataset, _val_dataset = ogbench.make_env_and_datasets(
             task_name,
             dataset_dir=dataset_dir,
@@ -399,6 +422,7 @@ def _load(cfg):
 
     if suite == "minari":
         import minari
+
         dataset = minari.load_dataset(task_name, download=True)
         env = dataset.recover_environment()
         eval_env = dataset.recover_environment(eval_env=True)
@@ -411,16 +435,17 @@ def _load(cfg):
         domain_name = cfg.exorl_domain_name
         task_name = cfg.exorl_task_name
         from dm_control.suite import load
+
         env = load(
             domain_name=domain_name,
             task_name=task_name,
-            environment_kwargs={"flat_observation": True}
+            environment_kwargs={"flat_observation": True},
         )
 
         eval_env = load(
             domain_name=domain_name,
             task_name=task_name,
-            environment_kwargs={"flat_observation": True}
+            environment_kwargs={"flat_observation": True},
         )
 
         # load exorl dataset
@@ -433,13 +458,14 @@ def _load(cfg):
             "actions": [],
             "physics": [],
             "next_observations": [],
-            "rewards": [], # always zero
+            "rewards": [],  # always zero
             "terminated": [],
-            "truncated": [], # always false
-            "next_physics": []
+            "truncated": [],  # always false
+            "next_physics": [],
         }
 
         from pathlib import Path
+
         path = Path(exorl_dataset_dir) / f"{domain_name}/{exorl_agent}/buffer"
         assert path.exists(), f"path {path} do exists."
         print(f"Exorl Data Path: {path}")
@@ -447,28 +473,34 @@ def _load(cfg):
         num_episodes = min(num_episodes, len(files))
         print(f"Loading {num_episodes} episodes from all {len(files)} episodes.")
         from tqdm import tqdm
+
         for i in tqdm(range(num_episodes), desc="loading exorl dataset"):
             f = files[i]
             data = np.load(str(f))
             dataset["observations"].append(data["observation"][:-1].astype(np.float32))
             dataset["actions"].append(data["action"][1:].astype(np.float32))
             dataset["physics"].append(data["physics"][:-1])
-            dataset["next_observations"].append(data["observation"][1:].astype(np.float32))
+            dataset["next_observations"].append(
+                data["observation"][1:].astype(np.float32)
+            )
             terminated = np.array(1 - data["discount"][1:], dtype=np.bool)
             dataset["rewards"].append(np.zeros_like(terminated, dtype=np.float32))
-            dataset["terminated"].append(np.array(1 - data["discount"][1:], dtype=np.bool))
+            dataset["terminated"].append(
+                np.array(1 - data["discount"][1:], dtype=np.bool)
+            )
             dataset["truncated"].append(np.zeros_like(terminated, dtype=np.bool))
             dataset["next_physics"].append(data["physics"][1:])
 
         for k in dataset:
             dataset[k] = np.concat(dataset[k])
         return wrap_dmcontrol_env(env), wrap_dmcontrol_env(eval_env), dataset
-        
+
     raise ValueError(f"Unknown suite {suite}. Use 'ogbench', dmcontrol, or 'minari'.")
 
 
 def wrap_dmcontrol_env(env):
     import shimmy
+
     env = shimmy.DmControlCompatibilityV0(env)
     env = _maybe_flatten_obs_env(env)
     return env

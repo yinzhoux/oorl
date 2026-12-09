@@ -91,7 +91,10 @@ def main():
             infos["exploit_updates"] = agent.exploit_updates
             run.log(data=as_log_dict(infos), step=update_cnt)
 
-    if cfg.train.offline_updates == 0 or cfg.train.offline_updates % cfg.train.eval_freq != 0:
+    if (
+        cfg.train.offline_updates == 0
+        or cfg.train.offline_updates % cfg.train.eval_freq != 0
+    ):
         infos = run_dual_eval()
         flush_times(infos)
         infos["phase"] = 0
@@ -115,7 +118,9 @@ def main():
                 .cpu()
                 .numpy()
             )
-            next_observation, reward, terminated, truncated, info = world.training_env.step(action)
+            next_observation, reward, terminated, truncated, info = (
+                world.training_env.step(action)
+            )
             next_observation = np.asarray(next_observation, dtype=np.float32)
             done = terminated or truncated
             online_buf.append(
@@ -127,10 +132,12 @@ def main():
                 truncated,
             )
             if done:
-                infos.update({
-                    "rollout/episode_len": episode_len + 1,
-                    "rollout/episode_return": episode_return + reward,
-                })
+                infos.update(
+                    {
+                        "rollout/episode_len": episode_len + 1,
+                        "rollout/episode_return": episode_return + reward,
+                    }
+                )
                 episode_len = 0
                 episode_return = 0.0
                 observation, info = world.training_env.reset()

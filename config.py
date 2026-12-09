@@ -23,7 +23,7 @@ from algos import (
     td3,
     td3_bc,
     onestep_fb,
-    ifb
+    ifb,
 )
 
 from world import WorldCfg
@@ -37,6 +37,8 @@ class WandbCfg:
     project: str = "oorl"
     group: str = "offline"
     mode: str = "online"
+
+
 # ============================
 
 
@@ -51,6 +53,7 @@ class OfflineTrainCfg:
     eval_episodes: int = 10
     time_sync_cuda: bool = False
 
+
 @dataclass
 class FBTrainCfg:
     total_updates: int = 1_000_000
@@ -61,6 +64,7 @@ class FBTrainCfg:
     save_ckpt: bool = True
     time_sync_cuda: bool = False
     inference_dataset_size: int = 10000
+
 
 @dataclass
 class OnlineTrainCfg:
@@ -88,6 +92,8 @@ class O2OTrainCfg:
     eval_freq: int = 10_000
     eval_episodes: int = 10
     time_sync_cuda: bool = False
+
+
 # ============================
 
 
@@ -102,6 +108,7 @@ def _offline_world() -> WorldCfg:
         state_normalization=True,
     )
 
+
 def _fb_world() -> WorldCfg:
     return WorldCfg(
         suite="minari",
@@ -110,6 +117,7 @@ def _fb_world() -> WorldCfg:
         buffer_device="cuda",
         state_normalization=True,
     )
+
 
 def _online_world() -> WorldCfg:
     return WorldCfg(
@@ -130,6 +138,8 @@ def _o2o_world() -> WorldCfg:
         buffer_device="cuda",
         buffer_size=1_000_000,
     )
+
+
 # ============================
 
 
@@ -182,6 +192,8 @@ class OOOConfig:
     train: O2OTrainCfg = field(default_factory=O2OTrainCfg)
     wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="ooo"))
     algo: Any = field(default_factory=ooo_iql.AlgoConfig)
+
+
 # ============================
 
 
@@ -198,6 +210,7 @@ def parse(config_cls, argv: list[str] | None = None):
     from algos import ALGO_REGISTERY
 
     import argparse
+
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--algo", choices=ALGO_REGISTERY.keys())
     parser.add_argument("--config", type=Path)
@@ -205,10 +218,12 @@ def parse(config_cls, argv: list[str] | None = None):
 
     args, remaining = parser.parse_known_args(argv)
     if args.algo and args.config:
-        raise RuntimeError("--algo and --config in the same time no Supported. Use either.")
+        raise RuntimeError(
+            "--algo and --config in the same time no Supported. Use either."
+        )
 
     config_from_yaml = {}
-    algo_name = config_cls().algo.name # default value
+    algo_name = config_cls().algo.name  # default value
     if args.algo:
         algo_name = args.algo
     elif args.config:
@@ -231,7 +246,7 @@ def parse(config_cls, argv: list[str] | None = None):
 
 
 def overlay(instance, data):
-    valid_keys ={f.name for f in fields(instance)}
+    valid_keys = {f.name for f in fields(instance)}
 
     for key, value in data.items():
         if key not in valid_keys:
@@ -248,4 +263,3 @@ def overlay(instance, data):
             setattr(instance, key, value)
 
     return instance
-        

@@ -11,8 +11,8 @@ class DeterministicActor(nn.Module):
         self,
         action_example,
         observation_example,
-        post_process_module = None,
-        activation = nn.GELU,
+        post_process_module=None,
+        activation=nn.GELU,
         hidden_dims: Tuple[int] = [256, 256],
     ):
         super().__init__()
@@ -33,11 +33,11 @@ class StochasticActor(nn.Module):
         self,
         action_example,
         observation_example,
-        post_process_module = None,
-        activation = nn.GELU,
+        post_process_module=None,
+        activation=nn.GELU,
         hidden_dims: Tuple[int] = [256, 256],
         log_std_min: float = -20,
-        log_std_max: float = 2
+        log_std_max: float = 2,
     ):
         super().__init__()
 
@@ -73,7 +73,6 @@ class StochasticActor(nn.Module):
 
         return action, log_probs.sum(dim=-1, keepdim=True)
 
-
     def log_probs(self, observation, action):
         mean = self.mean_net(observation)
         log_std = self.log_std_net(observation)
@@ -88,11 +87,11 @@ class BackboneSharedStochasticActor(nn.Module):
         self,
         action_example,
         observation_example,
-        post_process_module = None,
-        activation = nn.GELU,
+        post_process_module=None,
+        activation=nn.GELU,
         hidden_dims: Tuple[int] = [256, 256],
         log_std_min: float = -20,
-        log_std_max: float = 2
+        log_std_max: float = 2,
     ):
         super().__init__()
 
@@ -102,12 +101,10 @@ class BackboneSharedStochasticActor(nn.Module):
         backbone_dims = [observation_example.shape[0], *hidden_dims]
         self.feat_net = make_mlp(backbone_dims, activation)
         self.mean_net = nn.Sequential(
-            activation(),
-            nn.Linear(hidden_dims[-1], action_example.shape[-1])
+            activation(), nn.Linear(hidden_dims[-1], action_example.shape[-1])
         )
         self.log_std_net = nn.Sequential(
-            activation(),
-            nn.Linear(hidden_dims[-1], action_example.shape[-1])
+            activation(), nn.Linear(hidden_dims[-1], action_example.shape[-1])
         )
 
         self.post_process_module = post_process_module
@@ -150,20 +147,20 @@ class BackboneSharedStochasticActor(nn.Module):
 class Critic(nn.Module):
     def __init__(
         self,
-        observation_example, 
+        observation_example,
         action_example,
-        activation = nn.GELU,
+        activation=nn.GELU,
         layer_norm: bool = False,
         hidden_dims: Tuple[int] = [256, 256],
-        value_dim: int = 1
+        value_dim: int = 1,
     ):
         super().__init__()
 
         net_dims = [
-            observation_example.shape[0] + action_example.shape[0], 
-            *hidden_dims, 
-            value_dim
-            ]
+            observation_example.shape[0] + action_example.shape[0],
+            *hidden_dims,
+            value_dim,
+        ]
         self.net = make_mlp(net_dims, activation, layer_norm)
 
     def forward(self, observation, action):
@@ -173,21 +170,21 @@ class Critic(nn.Module):
 class Backward(nn.Module):
     def __init__(
         self,
-        observation_example, 
+        observation_example,
         action_example,
-        activation = nn.GELU,
+        activation=nn.GELU,
         layer_norm: bool = True,
         final_norm: bool = True,
         hidden_dims: Tuple[int] = [256, 256],
-        value_dim: int = 1
+        value_dim: int = 1,
     ):
         super().__init__()
 
         net_dims = [
-            observation_example.shape[0] + action_example.shape[0], 
-            *hidden_dims, 
-            value_dim
-            ]
+            observation_example.shape[0] + action_example.shape[0],
+            *hidden_dims,
+            value_dim,
+        ]
         self.net = make_mlp(net_dims, activation, layer_norm, final_norm)
 
     def forward(self, observation, action):
@@ -199,16 +196,30 @@ class TwinCritic(nn.Module):
         self,
         observation_example,
         action_example,
-        activation = nn.GELU,
+        activation=nn.GELU,
         layer_norm: bool = False,
         hidden_dims: Tuple[int] = [256, 256],
         value_dim: int = 1,
-        mode: str = 'min' # or `mean`, `fb`
+        mode: str = "min",  # or `mean`, `fb`
     ):
         super().__init__()
 
-        self.critic1 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
-        self.critic2 = Critic(observation_example, action_example, activation, layer_norm, hidden_dims, value_dim)
+        self.critic1 = Critic(
+            observation_example,
+            action_example,
+            activation,
+            layer_norm,
+            hidden_dims,
+            value_dim,
+        )
+        self.critic2 = Critic(
+            observation_example,
+            action_example,
+            activation,
+            layer_norm,
+            hidden_dims,
+            value_dim,
+        )
         self.mode = mode
 
         self.last_q1 = None
@@ -224,18 +235,18 @@ class TwinCritic(nn.Module):
             return torch.min(twinkle, dim=-1, keepdim=True).values
         elif self.mode == "mean":
             return torch.mean(twinkle, dim=-1, keepdim=True)
-        else: # use last_q1, last_q2 directly.
+        else:  # use last_q1, last_q2 directly.
             return None
 
 
 class ValueNet(nn.Module):
     def __init__(
         self,
-        observation_example, 
-        activation = nn.GELU,
+        observation_example,
+        activation=nn.GELU,
         hidden_dims: Tuple[int] = [256, 256],
         layer_norm: bool = False,
-        value_dim: int = 1
+        value_dim: int = 1,
     ):
         super().__init__()
 

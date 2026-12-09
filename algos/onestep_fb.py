@@ -2,7 +2,6 @@
 OneStep FB.
 """
 
-
 import copy
 from typing import Literal
 
@@ -15,34 +14,37 @@ from network_utils import CALLABLE_REGISTERY
 from networks import BackboneSharedStochasticActor, TwinCritic, Critic
 from train_utils import TimeStats, scalar
 
+
 @dataclass
 class AlgoConfig:
     name: str = "onestep_fb"
     gamma: float = 0.99
-    tau: float = 0.005 # polyak average parameter
+    tau: float = 0.005  # polyak average parameter
 
     # fb
     z_dim: int = 64
-    latents_task_ratio: float = 0.5 # ratio of HER in training z
-    latent_norm: bool = True # sqrt(z_dim) norm
-    norm_q_loss: bool = True # norm q loss scale to 1
-    alpha: float = 0.3 # bc loss weight
+    latents_task_ratio: float = 0.5  # ratio of HER in training z
+    latent_norm: bool = True  # sqrt(z_dim) norm
+    norm_q_loss: bool = True  # norm q loss scale to 1
+    alpha: float = 0.3  # bc loss weight
     forward_hidden_dims: list[int] = field(default_factory=lambda: [1024, 1024, 1024])
     backward_hidden_dims: list[int] = field(default_factory=lambda: [512, 512])
-    repr_agg: str = "mean" # or "min"
-    q_agg: str = "mean" # or "min"
-    orth_coeff: float = 0.5 # fb orth loss weight
-    reward_temp: float = 1.0 # inference param
+    repr_agg: str = "mean"  # or "min"
+    q_agg: str = "mean"  # or "min"
+    orth_coeff: float = 0.5  # fb orth loss weight
+    reward_temp: float = 1.0  # inference param
 
     actor_lr: float = 3e-4
     fb_lr: float = 3e-4
-    activation: Literal['relu', 'gelu'] = 'gelu'
+    activation: Literal["relu", "gelu"] = "gelu"
 
     # policy update delayed trick.
     actor_delayed: int = 1
 
     actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
-    actor_post_process: Literal['tanh', 'clamp', 'none'] = 'clamp'  # None | torch.tanh | network_utils.clamp
+    actor_post_process: Literal["tanh", "clamp", "none"] = (
+        "clamp"  # None | torch.tanh | network_utils.clamp
+    )
 
     # computation accel.
     fused_adam: bool = True
@@ -52,11 +54,7 @@ class AlgoConfig:
 
 class Agent:
     def __init__(
-        self, 
-        observation_example,
-        action_example,
-        cfg: AlgoConfig,
-        device: str = "cpu"
+        self, observation_example, action_example, cfg: AlgoConfig, device: str = "cpu"
     ):
         self.cfg = cfg
         self.device = device
@@ -70,7 +68,7 @@ class Agent:
             observation_example=gc_observation_example,
             post_process_module=actor_post_process,
             activation=activation,
-            hidden_dims=cfg.actor_hidden_dims
+            hidden_dims=cfg.actor_hidden_dims,
         ).to(device)
 
         self.forward = TwinCritic(
@@ -80,7 +78,7 @@ class Agent:
             layer_norm=True,
             hidden_dims=cfg.forward_hidden_dims,
             value_dim=cfg.z_dim,
-            mode='fb'
+            mode="fb",
         ).to(device)
 
         self.backward = Critic(
@@ -89,19 +87,25 @@ class Agent:
             activation=activation,
             layer_norm=True,
             hidden_dims=cfg.backward_hidden_dims,
-            value_dim=cfg.z_dim
+            value_dim=cfg.z_dim,
         ).to(device)
 
         self.forward_target = copy.deepcopy(self.forward).to(device)
         self.backward_target = copy.deepcopy(self.backward).to(device)
 
-        self.actor_optimizer = torch.optim.Adam(params=[
-            {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
-        ], fused=cfg.fused_adam)
-        self.fb_optimizer = torch.optim.Adam(params=[
-            {"params": self.forward.parameters(), "lr": self.cfg.fb_lr},
-            {"params": self.backward.parameters(), "lr": self.cfg.fb_lr}
-        ], fused=cfg.fused_adam)
+        self.actor_optimizer = torch.optim.Adam(
+            params=[
+                {"params": self.actor.parameters(), "lr": self.cfg.actor_lr},
+            ],
+            fused=cfg.fused_adam,
+        )
+        self.fb_optimizer = torch.optim.Adam(
+            params=[
+                {"params": self.forward.parameters(), "lr": self.cfg.fb_lr},
+                {"params": self.backward.parameters(), "lr": self.cfg.fb_lr},
+            ],
+            fused=cfg.fused_adam,
+        )
 
         if cfg.compile_nets:
             self.actor = torch.compile(self.actor)
@@ -121,18 +125,17 @@ class Agent:
         perm = torch.randperm(batch_size)
         task_z = self.backward(observations, actions)[perm]
 
-        mask = torch.rand((batch_size,1)) > self.cfg.latents_task_ratio
-        latents = torch.where(
-            mask.to(self.device), 
-            rand_z,
-            task_z
-        )
+        mask = torch.rand((batch_size, 1)) > self.cfg.latents_task_ratio
+        latents = torch.where(mask.to(self.device), rand_z, task_z)
 
         if self.cfg.latent_norm:
-            latents = latents / (torch.linalg.norm(latents, dim=-1, keepdim=True)) * math.sqrt(self.cfg.z_dim)
+            latents = (
+                latents
+                / (torch.linalg.norm(latents, dim=-1, keepdim=True))
+                * math.sqrt(self.cfg.z_dim)
+            )
 
         return latents
-
 
     def inference_latents(self, batch):
         observations = batch["observations"]
@@ -145,10 +148,7 @@ class Agent:
 
         if self.cfg.latent_norm:
             latents = latents / torch.linalg.norm(latents) * math.sqrt(self.cfg.z_dim)
-        return latents, {
-            "inference/mean_reward": scalar(rewards.mean())
-        }
-
+        return latents, {"inference/mean_reward": scalar(rewards.mean())}
 
     def _action(self, observation, z, a_low: float = 0.0, a_high: float = 0.0):
         """
@@ -162,11 +162,9 @@ class Agent:
         else:
             return action
 
-
     def _action_log_probs(self, observation, action, z):
         gc_observation = torch.concat((observation, z), dim=-1)
         return self.actor.log_probs(gc_observation, action)
-
 
     def fb_loss(self, batch, collect_info: bool = True):
         observations = batch["observations"]
@@ -177,15 +175,19 @@ class Agent:
 
         # compute target measure
         _ = self.forward_target(next_observations, next_actions)
-        target_forward = torch.stack((self.forward_target.last_q1, self.forward_target.last_q2))
+        target_forward = torch.stack(
+            (self.forward_target.last_q1, self.forward_target.last_q2)
+        )
         target_backward = self.backward_target(observations, actions)
-        target_succ_measures = torch.einsum("eij, kj -> eik", target_forward, target_backward)
+        target_succ_measures = torch.einsum(
+            "eij, kj -> eik", target_forward, target_backward
+        )
         if self.cfg.repr_agg == "min":
             target_succ_measures = torch.min(target_succ_measures, dim=0)
         elif self.cfg.repr_agg == "mean":
             target_succ_measures = torch.mean(target_succ_measures, dim=0)
         else:
-            raise ValueError(f'invaid repr_agg: {self.cfg.repr_agg}.')
+            raise ValueError(f"invaid repr_agg: {self.cfg.repr_agg}.")
 
         # compute measure
         _ = self.forward(observations, actions)
@@ -195,14 +197,17 @@ class Agent:
 
         # Compute the TD LSIF loss.
         I = torch.eye(batch_size).to(self.device)
-        repr_off_diag_loss = torch.vmap(
-            lambda x: (x * (1 - I))**2,
-            0,0
-        )(succ_measures - self.cfg.gamma * target_succ_measures[None])
-        repr_off_diag_loss = 0.5 * torch.sum(repr_off_diag_loss, dim=-1) / (batch_size - 1)
+        repr_off_diag_loss = torch.vmap(lambda x: (x * (1 - I)) ** 2, 0, 0)(
+            succ_measures - self.cfg.gamma * target_succ_measures[None]
+        )
+        repr_off_diag_loss = (
+            0.5 * torch.sum(repr_off_diag_loss, dim=-1) / (batch_size - 1)
+        )
         repr_off_diag_loss = torch.mean(repr_off_diag_loss)
 
-        repr_diag_loss = - (1 - self.cfg.gamma) * torch.vmap(torch.diag, 0, 0)(succ_measures)
+        repr_diag_loss = -(1 - self.cfg.gamma) * torch.vmap(torch.diag, 0, 0)(
+            succ_measures
+        )
         repr_diag_loss = torch.mean(repr_diag_loss)
 
         repr_loss = repr_off_diag_loss + repr_diag_loss
@@ -210,10 +215,12 @@ class Agent:
         # Compute orth loss.
         covariance = backward @ backward.T
         orth_diag_loss = -torch.diag(covariance).mean()
-        orth_off_diag_loss = 0.5 * torch.sum((covariance * (1 - I))** 2, dim=-1) / (batch_size - 1)
+        orth_off_diag_loss = (
+            0.5 * torch.sum((covariance * (1 - I)) ** 2, dim=-1) / (batch_size - 1)
+        )
         orth_off_diag_loss = orth_off_diag_loss.mean()
         orth_loss = orth_diag_loss + orth_off_diag_loss
-        
+
         loss = repr_loss + self.cfg.orth_coeff * orth_loss
         return loss, {
             "train/repr_off_diag_loss": scalar(repr_off_diag_loss),
@@ -225,7 +232,6 @@ class Agent:
             "train/succ_measure_min": scalar(succ_measures.min()),
             "train/succ_measure_max": scalar(succ_measures.max()),
         }
-    
 
     def actor_loss(self, batch, collect_info: bool = True):
         observations = batch["observations"]
@@ -234,7 +240,7 @@ class Agent:
         q_actions = self._action(observations, latents)
 
         self.forward(observations, q_actions)
-        
+
         forward_repr = torch.stack((self.forward.last_q1, self.forward.last_q2))
         qs = torch.einsum("eik, ik -> ei", forward_repr, latents)
         if self.cfg.q_agg == "mean":
@@ -242,7 +248,7 @@ class Agent:
         elif self.cfg.q_agg == "min":
             q = qs.min(dim=0)
         else:
-            raise ValueError(f'invalid q_agg value {self.cfg.q_agg}.')
+            raise ValueError(f"invalid q_agg value {self.cfg.q_agg}.")
 
         log_probs = self._action_log_probs(observations, actions, latents)
         bc_loss = -log_probs.mean()
@@ -257,9 +263,8 @@ class Agent:
             "actor/q_mean": scalar(q.mean()),
             "actor/q_abs_mean": scalar(q.abs().mean()),
             "actor/action_abs_scale": scalar(q_actions.abs().mean()),
-            "actor/log_prob_mean": scalar(log_probs.mean())
+            "actor/log_prob_mean": scalar(log_probs.mean()),
         }
-
 
     def update(self, batch, update_actor: bool = True, collect_info: bool = True):
         infos = {}
@@ -274,37 +279,50 @@ class Agent:
 
         if self._critic_update % self.cfg.actor_delayed == 0 and update_actor:
             with self.time_stats.span("actor"):
-                actor_loss, actor_info = self.actor_loss(batch, collect_info=collect_info)
-                self.actor_optimizer.zero_grad(set_to_none=self.cfg.zero_grad_set_to_none)
+                actor_loss, actor_info = self.actor_loss(
+                    batch, collect_info=collect_info
+                )
+                self.actor_optimizer.zero_grad(
+                    set_to_none=self.cfg.zero_grad_set_to_none
+                )
                 actor_loss.backward()
                 self.actor_optimizer.step()
             infos.update(actor_info)
 
         with self.time_stats.span("target"):
-            for param, param_target in zip(self.forward.parameters(), self.forward_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
-            for param, param_target in zip(self.backward.parameters(), self.backward_target.parameters()):
-                param_target.data.copy_((1.0 - self.cfg.tau) * param_target + param * self.cfg.tau)
+            for param, param_target in zip(
+                self.forward.parameters(), self.forward_target.parameters()
+            ):
+                param_target.data.copy_(
+                    (1.0 - self.cfg.tau) * param_target + param * self.cfg.tau
+                )
+            for param, param_target in zip(
+                self.backward.parameters(), self.backward_target.parameters()
+            ):
+                param_target.data.copy_(
+                    (1.0 - self.cfg.tau) * param_target + param * self.cfg.tau
+                )
 
         return infos
-
 
     def get_rollout_policy(self, latent, explore=True):
         def func(observation, z=latent):
             if isinstance(observation, np.ndarray):
-                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+                observation = torch.from_numpy(observation).to(
+                    self.device, dtype=torch.float
+                )
             if isinstance(z, np.ndarray):
                 z = torch.from_numpy(z).to(self.device, dtype=torch.float)
-                            
+
             with torch.no_grad():
                 if explore:
                     return self._action(observation, z)
                 else:
                     action = self.actor(
-                            torch.concat((observation, z), dim=-1), 
-                            deterministic=True
-                            )
+                        torch.concat((observation, z), dim=-1), deterministic=True
+                    )
                     return action
+
         return func
 
     def save(self, path, step):
@@ -317,7 +335,7 @@ class Agent:
             "backward_target": self.backward_target.state_dict(),
             "actor_opt": self.actor_optimizer.state_dict(),
             "fb_opt": self.fb_optimizer.state_dict(),
-            "cfg": self.cfg
+            "cfg": self.cfg,
         }
         torch.save(checkpoint, path)
 

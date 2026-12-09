@@ -29,12 +29,12 @@ class AlgoConfig:
     critic_lr: float = 3e-4
     value_lr: float = 3e-4
 
-    activation: Literal['relu', 'gelu'] = "gelu"
+    activation: Literal["relu", "gelu"] = "gelu"
 
     actor_delayed: int = 1
 
     actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
-    actor_post_process: Literal['tanh', 'clamp', 'none'] = 'clamp'
+    actor_post_process: Literal["tanh", "clamp", "none"] = "clamp"
 
     critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
     critic_mode: str = "min"
@@ -92,8 +92,12 @@ class Agent:
         self.action_example = action_example
 
         iql_cfg = make_iql_cfg(cfg)
-        self.explore = iql.Agent(observation_example, action_example, iql_cfg, device=device)
-        self.exploit = iql.Agent(observation_example, action_example, iql_cfg, device=device)
+        self.explore = iql.Agent(
+            observation_example, action_example, iql_cfg, device=device
+        )
+        self.exploit = iql.Agent(
+            observation_example, action_example, iql_cfg, device=device
+        )
 
         self.rnd = RND(
             observation_example,
@@ -149,7 +153,9 @@ class Agent:
 
         def func(observation):
             if isinstance(observation, np.ndarray):
-                observation = torch.from_numpy(observation).to(self.device, dtype=torch.float)
+                observation = torch.from_numpy(observation).to(
+                    self.device, dtype=torch.float
+                )
             with torch.no_grad():
                 return self.exploit.actor(observation, deterministic=True)
 

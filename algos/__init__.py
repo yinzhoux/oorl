@@ -1,7 +1,19 @@
 import inspect
 
-from . import ddpg, td3, sac, bcq, cql, awac, iql, \
-              ooo_iql, recap, td3_bc, onestep_fb, ifb
+from . import (
+    ddpg,
+    td3,
+    sac,
+    bcq,
+    cql,
+    awac,
+    iql,
+    ooo_iql,
+    recap,
+    td3_bc,
+    onestep_fb,
+    ifb,
+)
 
 ALGO_REGISTERY = {
     "ddpg": ddpg,
@@ -15,8 +27,9 @@ ALGO_REGISTERY = {
     "recap": recap,
     "td3_bc": td3_bc,
     "onestep_fb": onestep_fb,
-    "ifb": ifb
+    "ifb": ifb,
 }
+
 
 def choose_algo(name: str):
     if name in ALGO_REGISTERY:
@@ -25,10 +38,12 @@ def choose_algo(name: str):
         raise ValueError(
             f"Unsupported algorithm {name}"
             f"Available algorithms {','.join(ALGO_REGISTERY)}"
-            )
+        )
 
 
-def make_agent(Agent, observation_example, action_example, cfg, *, device, action_space):
+def make_agent(
+    Agent, observation_example, action_example, cfg, *, device, action_space
+):
     """Pass optional ctor kwargs (e.g. CQL's action_space) only if Agent accepts them."""
     kwargs = {"device": device}
     if "action_space" in inspect.signature(Agent.__init__).parameters:

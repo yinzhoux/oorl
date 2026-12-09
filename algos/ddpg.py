@@ -1,10 +1,10 @@
 import copy
-from typing import Callable, Optional
-
+from typing import Literal
+from network_utils import CALLABLE_REGISTERY
 import torch
 import torch.nn as nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from networks import DeterministicActor, Critic
 from train_utils import TimeStats, as_log_dict, scalar
@@ -18,16 +18,16 @@ class AlgoConfig:
     critic_lr: float = 3e-4
     epsilon: float = 0.1
 
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = "gelu"
 
-    actor_hidden_dims = [256, 256]
-    actor_post_process: Optional[Callable] = None  # None | torch.tanh | network_utils.clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
+    actor_post_process: Literal['clamp', 'tanh', 'none'] = 'none'  # None | torch.tanh | network_utils.clamp
 
     action_clamp: bool = False
     action_low: float = 0.0
     action_high: float = 0.0
 
-    critic_hidden_dims = [256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
 
     fused_adam: bool = True
     zero_grad_set_to_none: bool = True
@@ -44,18 +44,22 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
+
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
+
         self.actor = DeterministicActor(
             action_example=action_example,
             observation_example=observation_example,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.critic = Critic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims
         ).to(device)
         self.actor_target = copy.deepcopy(self.actor).to(device)

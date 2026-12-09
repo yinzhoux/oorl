@@ -17,11 +17,13 @@ from gymnasium.spaces.space import Space
 import torch
 import torch.nn as nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 import math
 
 from networks import StochasticActor, TwinCritic, BackboneSharedStochasticActor
 from train_utils import TimeStats, as_log_dict, scalar
+from network_utils import CALLABLE_REGISTERY
 
 @dataclass
 class AlgoConfig:
@@ -48,16 +50,16 @@ class AlgoConfig:
     auto_alpha: bool = True
     log_alpha_lr: float = 1e-4
 
-    activation = nn.ReLU
+    activation: Literal["gelu", "relu"] = "relu"
 
     # policy update delayed trick.(usually off in SAC)
     actor_delayed: int = 1
     
     use_backbone_shared_actor: bool = True
-    actor_hidden_dims = [256, 256, 256]
-    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
+    actor_post_process: Literal["clamp", "tanh", "none"] = "tanh"
 
-    critic_hidden_dims = [256, 256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
     # clipped double Q trick.
     critic_mode: str = "min" # or mean
 
@@ -80,6 +82,10 @@ class Agent:
         self.device = device
         self.action_space = action_space
         self.action_dim = int(action_example.shape[-1])
+
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
+
         self.action_low = torch.as_tensor(
             np.asarray(action_space.low), dtype=torch.float32, device=device
         )
@@ -97,15 +103,15 @@ class Agent:
         self.actor = actor_cls(
             action_example=action_example,
             observation_example=observation_example,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.critic = TwinCritic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)

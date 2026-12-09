@@ -90,3 +90,12 @@ def log_prob_for_action(
     log_probs = dist.log_prob(transformed_action)
     log_probs = log_probs - torch.log(1 - action.pow(2) + 1e-6)
     return log_probs
+
+
+CALLABLE_REGISTERY = {
+    "tanh": torch.tanh,
+    "clamp": clamp,
+    "none": None,
+    "relu": torch.nn.ReLU,
+    "gelu": torch.nn.GELU
+}

@@ -8,12 +8,13 @@ SAC:
 
 
 import copy
-from typing import Callable, Optional
+from typing import Literal
 
 import torch
-import torch.nn as nn
+from torch import nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from network_utils import CALLABLE_REGISTERY
 
 from networks import StochasticActor, TwinCritic
 from train_utils import TimeStats, as_log_dict, scalar
@@ -30,15 +31,15 @@ class AlgoConfig:
     auto_alpha: bool = True
     log_alpha_lr: float = 3e-4
 
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = 'gelu'
 
     # policy update delayed trick.(usually off in SAC)
     actor_delayed: int = 1
 
-    actor_hidden_dims = [256, 256]
-    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
+    actor_post_process: Literal['tanh', 'clamp', 'none'] = "tanh"  # None | torch.tanh | network_utils.clamp
 
-    critic_hidden_dims = [256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
     # clipped double Q trick.
     critic_mode: str = "min" # or mean
 
@@ -57,18 +58,20 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
         self.actor = StochasticActor(
             action_example=action_example,
             observation_example=observation_example,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.critic = TwinCritic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)

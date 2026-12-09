@@ -4,12 +4,13 @@ TD3 + BC.
 
 
 import copy
-from typing import Callable, Optional
+from typing import Literal
 
 import torch
 import torch.nn as nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from network_utils import CALLABLE_REGISTERY
 
 from networks import DeterministicActor, TwinCritic
 from train_utils import TimeStats, as_log_dict, scalar
@@ -25,7 +26,7 @@ class AlgoConfig:
     # TD3 BC
     alpha: float = 2.5
 
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = 'gelu'
 
     # policy update delayed trick.
     actor_delayed: int = 2
@@ -37,14 +38,14 @@ class AlgoConfig:
     sigma: float = 0.1
     c: float = 0.1
 
-    actor_hidden_dims = [256, 256]
-    actor_post_process: Optional[Callable] = torch.tanh  # None | torch.tanh | network_utils.clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
+    actor_post_process: Literal['tanh', 'clamp', 'none'] = 'tanh' # None | torch.tanh | network_utils.clamp
 
     action_clamp: bool = False
     action_low: float = 0.0
     action_high: float = 0.0
 
-    critic_hidden_dims = [256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
     # clipped double Q trick. (ref: https://spinningup.openai.com/en/latest/algorithms/td3.html#:~:text=Next%3A%20clipped%20double%2DQ%20learning.)
     critic_mode: str = "min" # or mean (standard TD3 uses `min`).
 
@@ -63,18 +64,21 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
+
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
         self.actor = DeterministicActor(
             action_example=action_example,
             observation_example=observation_example,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.critic = TwinCritic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)

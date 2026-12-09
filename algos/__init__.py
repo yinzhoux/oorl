@@ -1,18 +1,7 @@
 import inspect
 
-from . import ddpg
-from . import td3
-from . import sac
-from . import bcq
-from . import cql
-from . import awac
-from . import iql
-from . import ooo_iql
-from . import recap
-from . import td3_bc
-from . import onestep_fb
-from . import ifb
-
+from . import ddpg, td3, sac, bcq, cql, awac, iql, \
+              ooo_iql, recap, td3_bc, onestep_fb, ifb
 
 ALGO_REGISTERY = {
     "ddpg": ddpg,
@@ -28,7 +17,6 @@ ALGO_REGISTERY = {
     "onestep_fb": onestep_fb,
     "ifb": ifb
 }
-
 
 def choose_algo(name: str):
     if name in ALGO_REGISTERY:

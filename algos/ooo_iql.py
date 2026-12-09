@@ -7,16 +7,12 @@ eval / output policy. Final offline retrain of a fresh exploit is handled
 in main_offline2online2offline.py.
 """
 
-from dataclasses import dataclass
-from typing import Callable, Optional, Sequence
-
+from dataclasses import dataclass, field
+from typing import Literal
 import numpy as np
 import torch
-import torch.nn as nn
-
 from . import iql
 from .modules.rnd import RND
-from network_utils import clamp
 from train_utils import TimeStats, add_prefix, scalar
 
 
@@ -33,24 +29,24 @@ class AlgoConfig:
     critic_lr: float = 3e-4
     value_lr: float = 3e-4
 
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = "gelu"
 
     actor_delayed: int = 1
 
-    actor_hidden_dims = [256, 256, 256]
-    actor_post_process: Optional[Callable] = clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
+    actor_post_process: Literal['tanh', 'clamp', 'none'] = 'clamp'
 
-    critic_hidden_dims = [256, 256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
     critic_mode: str = "min"
 
-    value_hidden_dims = [256, 256, 256]
+    value_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
 
     fused_adam: bool = True
     zero_grad_set_to_none: bool = True
     compile_nets: bool = True
 
     # RND (explore side only)
-    rnd_hidden_dims: Sequence[int] = (512, 512)
+    rnd_hidden_dims: list[int] = field(default_factory=lambda: [512, 512])
     rnd_lr: float = 1e-4
     rnd_update_proportion: float = 0.25
     intrinsic_scale: float = 0.5

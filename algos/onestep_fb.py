@@ -4,15 +4,14 @@ OneStep FB.
 
 
 import copy
-from typing import Callable, Optional
+from typing import Literal
 
 import torch
-import torch.nn as nn
 import numpy as np
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from network_utils import clamp
+from network_utils import CALLABLE_REGISTERY
 from networks import BackboneSharedStochasticActor, TwinCritic, Critic
 from train_utils import TimeStats, scalar
 
@@ -28,8 +27,8 @@ class AlgoConfig:
     latent_norm: bool = True # sqrt(z_dim) norm
     norm_q_loss: bool = True # norm q loss scale to 1
     alpha: float = 0.3 # bc loss weight
-    forward_hidden_dims = [1024, 1024, 1024]
-    backward_hidden_dims = [512, 512]
+    forward_hidden_dims: list[int] = field(default_factory=lambda: [1024, 1024, 1024])
+    backward_hidden_dims: list[int] = field(default_factory=lambda: [512, 512])
     repr_agg: str = "mean" # or "min"
     q_agg: str = "mean" # or "min"
     orth_coeff: float = 0.5 # fb orth loss weight
@@ -37,13 +36,13 @@ class AlgoConfig:
 
     actor_lr: float = 3e-4
     fb_lr: float = 3e-4
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = 'gelu'
 
     # policy update delayed trick.
     actor_delayed: int = 1
 
-    actor_hidden_dims = [256, 256, 256]
-    actor_post_process: Optional[Callable] = clamp  # None | torch.tanh | network_utils.clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
+    actor_post_process: Literal['tanh', 'clamp', 'none'] = 'clamp'  # None | torch.tanh | network_utils.clamp
 
     # computation accel.
     fused_adam: bool = True
@@ -61,22 +60,23 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
-
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
         z_example = np.zeros((cfg.z_dim,), device=observation_example.device)
         gc_observation_example = np.concat((observation_example, z_example), axis=-1)
 
         self.actor = BackboneSharedStochasticActor(
             action_example=action_example,
             observation_example=gc_observation_example,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.forward = TwinCritic(
             action_example=action_example,
             observation_example=observation_example,
-            activation=cfg.activation,
+            activation=activation,
             layer_norm=True,
             hidden_dims=cfg.forward_hidden_dims,
             value_dim=cfg.z_dim,
@@ -86,7 +86,7 @@ class Agent:
         self.backward = Critic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             layer_norm=True,
             hidden_dims=cfg.backward_hidden_dims,
             value_dim=cfg.z_dim

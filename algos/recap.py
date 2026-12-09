@@ -11,14 +11,14 @@ This avoids AWAC/IQL's exp(A/λ) log-π weights. Critic/value follow IQL
 
 
 import copy
-from typing import Callable, Optional
+from typing import Literal
 
 import torch
 import torch.nn as nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from network_utils import clamp
+from network_utils import CALLABLE_REGISTERY
 from networks import BackboneSharedStochasticActor, TwinCritic, ValueNet
 from train_utils import TimeStats, as_log_dict, scalar
 
@@ -46,17 +46,17 @@ class AlgoConfig:
     critic_lr: float = 3e-4
     value_lr: float = 3e-4
 
-    activation = nn.GELU
+    activation: Literal['relu', 'gelu'] = 'gelu'
 
     actor_delayed: int = 1
 
-    actor_hidden_dims = [256, 256, 256]
-    actor_post_process: Optional[Callable] = clamp
+    actor_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
+    actor_post_process: Literal['clamp', 'tanh', 'none'] = 'clamp'
 
-    critic_hidden_dims = [256, 256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
     critic_mode: str = "min"
 
-    value_hidden_dims = [256, 256, 256]
+    value_hidden_dims: list[int] = field(default_factory=lambda: [256, 256, 256])
 
     fused_adam: bool = True
     zero_grad_set_to_none: bool = True
@@ -84,27 +84,28 @@ class Agent:
     ):
         self.cfg = cfg
         self.device = device
-
+        activation = CALLABLE_REGISTERY[cfg.activation]
+        actor_post_process = CALLABLE_REGISTERY[cfg.actor_post_process]
         cond_obs = _cond_example(observation_example)
         self.actor = BackboneSharedStochasticActor(
             action_example=action_example,
             observation_example=cond_obs,
-            post_process_module=cfg.actor_post_process,
-            activation=cfg.activation,
+            post_process_module=actor_post_process,
+            activation=activation,
             hidden_dims=cfg.actor_hidden_dims
         ).to(device)
 
         self.critic = TwinCritic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)
 
         self.value = ValueNet(
             observation_example=observation_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.value_hidden_dims
         ).to(device)
 

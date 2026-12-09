@@ -11,11 +11,12 @@ import copy
 import torch
 import torch.nn as nn
 import numpy as np
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 
 from networks import TwinCritic
 from train_utils import TimeStats, as_log_dict, scalar
-from network_utils import make_mlp
+from network_utils import make_mlp, CALLABLE_REGISTERY
 from .modules.vae import ConditionalVAE
 
 
@@ -26,24 +27,24 @@ class AlgoConfig:
     tau: float = 0.005
     critic_lr: float = 3e-4
 
-    activation = nn.GELU
+    activation: Literal["relu", "gelu"] = "gelu"
 
     action_clamp: bool = False
     action_low: float = 0.0
     action_high: float = 0.0
 
-    critic_hidden_dims = [256, 256]
+    critic_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
     # clipped double Q trick. (ref: https://spinningup.openai.com/en/latest/algorithms/td3.html#:~:text=Next%3A%20clipped%20double%2DQ%20learning.)
     critic_mode: str = "min" # or mean (standard TD3 uses `min`).
     # BCQ soft clipped double-Q: lambda * min(Q1,Q2) + (1-lambda) * max(Q1,Q2)
     lmbda: float = 0.75
 
     # Conditional VAE cfg
-    cvae_hidden_dims = [256, 256]
+    cvae_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
     cvae_beta: float = 1.0
     cvae_lr: float = 1e-3
 
-    purturb_hidden_dims = [256, 256]
+    purturb_hidden_dims: list[int] = field(default_factory=lambda: [256, 256])
     purturb_lr: float = 1e-5
     purturb_max: float = 0.05
 
@@ -68,7 +69,8 @@ class Agent:
         self.device = device
         self.obs_dim = observation_example.shape[-1]
         self.act_dim = action_example.shape[-1]
-        
+
+        activation = CALLABLE_REGISTERY[self.cfg.activation]
         self.cvae = ConditionalVAE(
             self.obs_dim,
             self.act_dim,
@@ -82,7 +84,7 @@ class Agent:
             self.act_dim,
             cfg.purturb_hidden_dims,
             cfg.purturb_max,
-            activation=cfg.activation,
+            activation=activation,
             action_low=cfg.action_low,
             action_high=cfg.action_high,
             action_clamp=cfg.action_clamp,
@@ -91,7 +93,7 @@ class Agent:
         self.critic = TwinCritic(
             observation_example=observation_example,
             action_example=action_example,
-            activation=cfg.activation,
+            activation=activation,
             hidden_dims=cfg.critic_hidden_dims,
             mode=cfg.critic_mode
         ).to(device)

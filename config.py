@@ -6,7 +6,7 @@ import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
-from dataclasses import make_dataclass, is_dataclass
+from dataclasses import make_dataclass, is_dataclass, asdict
 import tyro
 import yaml
 
@@ -201,6 +201,7 @@ def parse(config_cls, argv: list[str] | None = None):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--algo", choices=ALGO_REGISTERY.keys())
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--dump-config", type=Path)
 
     args, remaining = parser.parse_known_args(argv)
     if args.algo and args.config:
@@ -217,8 +218,16 @@ def parse(config_cls, argv: list[str] | None = None):
 
     config_cls = make_config_cls(config_cls, algo_name)
     default = overlay(config_cls(), config_from_yaml)
-    
-    return tyro.cli(config_cls, default=default, args=remaining)
+    config = tyro.cli(config_cls, default=default, args=remaining)
+
+    if args.dump_config is not None:
+        path: Path = args.dump_config
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(asdict(config), sort_keys=False))
+        print(f"Dump config to {path} and exit.")
+        raise SystemExit(0)
+
+    return config
 
 
 def overlay(instance, data):

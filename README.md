@@ -1,51 +1,78 @@
-# OORL (Offline 2 Online RL Lib)
+# OORL
 
-- Online: `python main_online.py`
-- Offline: `python main_offline.py` (`suite`: `ogbench` or `minari`)
-- Config: `python main_offline.py --algo iql --task mujoco/halfcheetah/medium-v0` (loads `configs/offline/<algo>/<task>.yaml`; `/` in task → `_`)
-- CLI overlay: `python main_offline.py --algo cql --task D4RL/kitchen/complete-v2 --train.total-updates 1000 --world.train-device cuda`
-- Dump yaml: `python main_offline.py --algo iql --dump-config configs/offline/iql/mujoco_halfcheetah_medium-v0.yaml`
-- Minari extra: `uv pip install -e ".[minari]"`
-- Environments: [docs/environment.md](docs/environment.md)
-- Benchmark table: [docs/benchmark.md](docs/benchmark.md)
+A modular reinforcement learning codebase for offline, online,
+offline-to-online, and forward-backward RL.
 
-
-
-## Baseline
-
-
-
-### Offline
-
-1. `half-cheetah`[wandb panel](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/workspace/panel/8xqu8nns9?nw=nwuserzhoujx23)
-
-
-| Task                           | BCQ         | CQL(H)        | CQL(ρ)        | AWAC        | IQL         | TD3      | SAC     | RECAP           |
-| ------------------------------ | ----------- | ------------- | ------------- | ----------- | ----------- | -------- | ------- | --------------- |
-| `mujoco/halfcheetah/medium-v0` | 15208/10282 | 6395/2480(难调) | 2184/1952(难调) | 13647/10218 | 15501/13929 | 650/-403 | 942/318 | 15515.5/15196.5 |
-
-
----
-
-1. `Kitchen`[wandb panel](https://wandb.ai/zhou-jx23-tsinghua-university/oorl/workspace/panel/8xqu8nns9?nw=nwuserzhoujx23)
-
-
-| Task                       | BCQ     | CQL(H)  | CQL(ρ) | AWAC        | IQL         | TD3 | SAC | RECAP      |
-| -------------------------- | ------- | ------- | ------ | ----------- | ----------- | --- | --- | ---------- |
-| `D4RL/kitchen/complete-v2` | 127/0   | 315/0   | 231/0  | 226.7/135.1 | 309.9/181.2 | -   | -   |            |
-| `D4RL/kitchen/partial-v2`  |         |         |        |             |             |     |     |            |
-| `D4RL/kitchen/mixed-v2`    | 260.6/0 | 228.8/0 | -      | 710.3/0     | 984.3/677.5 | -   | -   | 1062.2/827 |
-
-
-
-
-### Offline to Online
+## Installation
 
 ```bash
-python main_offline2online.py --algo iql --task mujoco/halfcheetah/medium-v0
-python main_offline2online.py --algo awac --task D4RL/kitchen/mixed-v2
-python main_offline2online2offline.py --algo iql-ooo --task mujoco/halfcheetah/medium-v0
+uv sync
+uv pip install -r requirements.txt
 ```
 
-YAML under `configs/o2o/{iql,awac}/` and `configs/ooo/iql-ooo/`. OOO defaults to `data_schedule: natural`.
+## Training
 
+Run all commands from the project root.
+
+| Training mode | Entry point |
+|---|---|
+| Offline | `scripts.offline` |
+| Online | `scripts.online` |
+| Offline-to-Online | `scripts.offline2online` |
+| Offline-to-Online-to-Offline | `scripts.offline2online2offline` |
+| Forward-Backward (Single-task) | `scripts.fb_singletask` |
+| Forward-Backward (Multi-task) | `scripts.fb_multitask` |
+
+## Configuration
+
+Configurations are defined using nested dataclasses.
+Each configuration contains `world`, `train`, `algo`, and `wandb`.
+
+Configuration priority: CLI > YAML > defaults.
+
+### Train with default configuration
+
+```bash
+uv run python -m scripts.offline --algo iql
+```
+
+### Override parameters
+
+```bash
+uv run python -m scripts.offline --algo iql \
+    --world.train-device cuda \
+    --train.batch-size 512 \
+    --algo.actor-lr 0.0003
+```
+
+### Export configuration
+
+```bash
+uv run python -m scripts.offline --algo iql \
+    --dump-config configs/iql.yaml
+```
+
+### Load configuration
+
+```bash
+uv run python -m scripts.offline --config configs/iql.yaml
+```
+
+### Available parameters
+
+```bash
+uv run python -m scripts.offline --algo iql --help
+```
+
+## Supported Algorithms
+
+- Online RL: DDPG, TD3, SAC
+- Offline RL: AWAC, BCQ, CQL, IQL, TD3-BC, RECAP
+- Offline-to-Online-to-Offline: OOO-IQL
+- Forward-Backward: OneStep FB, IFB
+
+## Adding an Algorithm
+
+1. Create an algorithm module under `algos/`.
+2. Define its `AlgoConfig` dataclass and `Agent` class.
+3. Register the module in `algos/__init__.py`.

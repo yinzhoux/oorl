@@ -22,7 +22,7 @@ from train_utils import TimeStats, add_prefix, scalar
 
 @dataclass
 class AlgoConfig:
-    name: str = "iql-ooo"
+    name: str = "ooo_iql"
     gamma: float = 0.99
     tau: float = 0.005
     expectile_f: float = 0.7

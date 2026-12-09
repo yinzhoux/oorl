@@ -15,7 +15,7 @@ from world import World
 def main():
     cfg = parse(OOOConfig)
     algo = choose_algo(cfg.algo.name)
-    if cfg.algo.name != "iql-ooo":
+    if cfg.algo.name != "ooo_iql":
         raise ValueError(
             f"main_offline2online2offline expects algo iql-ooo, got {cfg.algo.name!r}"
         )

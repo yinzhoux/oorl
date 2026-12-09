@@ -18,7 +18,7 @@ from train_utils import TimeStats, scalar
 
 @dataclass
 class AlgoConfig:
-    name: str = "onestep-fb"
+    name: str = "onestep_fb"
     gamma: float = 0.99
     tau: float = 0.005 # polyak average parameter
 

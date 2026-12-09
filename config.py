@@ -39,7 +39,7 @@ AlgoCfg = (
     | Annotated[td3.AlgoConfig, subcommand("td3")]
     | Annotated[td3_bc.AlgoConfig, subcommand("td3_bc")]
     | Annotated[recap.AlgoConfig, subcommand("recap")]
-    | Annotated[onestep_fb.AlgoConfig, subcommand("onstep_fb")]
+    | Annotated[onestep_fb.AlgoConfig, subcommand("onestep_fb")]
     | Annotated[ifb.AlgoConfig, subcommand("ifb")]
 )
 

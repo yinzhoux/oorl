@@ -18,3 +18,5 @@ wandb
 .exorl/
 
 local-scripts/
+
+configs/

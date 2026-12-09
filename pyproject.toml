@@ -20,3 +20,7 @@ minari = [
     "minari",
     "gymnasium-robotics",
 ]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]

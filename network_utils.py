@@ -8,17 +8,17 @@ import math
 class Norm(nn.Module):
     def __init__(self) -> None:
         super().__init__()
-        
+
     def forward(self, x) -> torch.Tensor:
         return math.sqrt(x.shape[-1]) * F.normalize(x, dim=-1)
 
 
 def make_mlp(
-        hidden_dims: Tuple[int], 
-        activation: nn.GELU,
-        layer_norm: bool = False,
-        final_norm: bool = False
-    ):
+    hidden_dims: Tuple[int],
+    activation: nn.GELU,
+    layer_norm: bool = False,
+    final_norm: bool = False,
+):
     net = nn.Sequential()
     for i in range(len(hidden_dims) - 1):
         net.append(nn.Linear(hidden_dims[i], hidden_dims[i + 1]))
@@ -26,12 +26,12 @@ def make_mlp(
             if final_norm:
                 net.append(Norm())
             elif layer_norm:
-                net.append(nn.LayerNorm(hidden_dims[i+1]))
+                net.append(nn.LayerNorm(hidden_dims[i + 1]))
         else:
             if layer_norm:
-                net.append(nn.LayerNorm(hidden_dims[i+1]))
+                net.append(nn.LayerNorm(hidden_dims[i + 1]))
             net.append(activation())
-    
+
     return net
 
 
@@ -90,3 +90,12 @@ def log_prob_for_action(
     log_probs = dist.log_prob(transformed_action)
     log_probs = log_probs - torch.log(1 - action.pow(2) + 1e-6)
     return log_probs
+
+
+CALLABLE_REGISTERY = {
+    "tanh": torch.tanh,
+    "clamp": clamp,
+    "none": None,
+    "relu": torch.nn.ReLU,
+    "gelu": torch.nn.GELU,
+}

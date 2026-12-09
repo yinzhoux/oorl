@@ -116,7 +116,9 @@ class RND(nn.Module):
     def intrinsic_reward(self, next_observations: torch.Tensor) -> torch.Tensor:
         """Per-sample bonus; OOO uses max over feature dims, then / sqrt(reward var)."""
         if next_observations.ndim != 2:
-            raise ValueError(f"next_observations must be 2D, got {tuple(next_observations.shape)}")
+            raise ValueError(
+                f"next_observations must be 2D, got {tuple(next_observations.shape)}"
+            )
         feature_diff = self._feature_sqerr(next_observations)
         return self._bonus_from_feature_diff(feature_diff)
 
@@ -125,7 +127,9 @@ class RND(nn.Module):
         scale = torch.sqrt(self.reward_rms.var).clamp(min=1e-8)
         return reward / scale
 
-    def update(self, batch: dict, collect_info: bool = True) -> Tuple[torch.Tensor, dict]:
+    def update(
+        self, batch: dict, collect_info: bool = True
+    ) -> Tuple[torch.Tensor, dict]:
         """Fit predictor on `next_observations`; return bonus and log dict.
 
         Bonus reuses the training forward's feature error (no second pass).

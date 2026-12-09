@@ -46,10 +46,12 @@ def main():
         next_observation, reward, terminated, truncated, info = world.step(action)
         done = terminated or truncated
         if done:
-            infos.update({
-                "rollout/episode_len": episode_len + 1,
-                "rollout/episode_return": episode_return + reward
-            })
+            infos.update(
+                {
+                    "rollout/episode_len": episode_len + 1,
+                    "rollout/episode_return": episode_return + reward,
+                }
+            )
             episode_len = 0
             episode_return = 0
             observation, info = world.reset()
@@ -58,17 +60,22 @@ def main():
             episode_return += reward
             observation = next_observation
 
-        if world.buffer.size > cfg.train.batch_size and i % cfg.train.rev_utd_ratio == 0:
+        if (
+            world.buffer.size > cfg.train.batch_size
+            and i % cfg.train.rev_utd_ratio == 0
+        ):
             update_cnt += 1
             info = agent.update(world.sample(cfg.train.batch_size))
             if update_cnt % cfg.train.log_freq == 0:
                 infos.update(info)
 
         if update_cnt > 0 and update_cnt % cfg.train.eval_freq == 0:
-            infos.update(world.eval(
-                agent.get_rollout_policy(explore=False),
-                episode_cnt=cfg.train.eval_episodes,
-            ))
+            infos.update(
+                world.eval(
+                    agent.get_rollout_policy(explore=False),
+                    episode_cnt=cfg.train.eval_episodes,
+                )
+            )
 
         if len(infos) != 0:
             run.log(data=as_log_dict(infos), step=i)

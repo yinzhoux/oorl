@@ -51,7 +51,7 @@ def main():
             with loop_stats.span("inference_latent"):
                 latent, info = agent.inference_latents(inference_data)
             infos.update(info)
-            
+
             with loop_stats.span("eval"):
                 info = world.eval(
                     agent.get_rollout_policy(latent=latent, explore=False),

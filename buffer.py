@@ -27,14 +27,22 @@ class Buffer:
 
         def zeros_from_example(example, size):
             example = np.asarray(example)
-            return torch.zeros((size, *example.shape), dtype=torch.float32, device=self.buffer_device)
+            return torch.zeros(
+                (size, *example.shape), dtype=torch.float32, device=self.buffer_device
+            )
 
         self._observations = zeros_from_example(observation_example, size)
         self._next_observations = zeros_from_example(observation_example, size)
         self._actions = zeros_from_example(action_example, size)
-        self._rewards = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
-        self._terminated = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
-        self._truncated = torch.zeros((size, 1), dtype=torch.float32, device=self.buffer_device)
+        self._rewards = torch.zeros(
+            (size, 1), dtype=torch.float32, device=self.buffer_device
+        )
+        self._terminated = torch.zeros(
+            (size, 1), dtype=torch.float32, device=self.buffer_device
+        )
+        self._truncated = torch.zeros(
+            (size, 1), dtype=torch.float32, device=self.buffer_device
+        )
 
         self._ptr = 0
         self._curr_size = 0
@@ -42,10 +50,11 @@ class Buffer:
         self._frozen = False
         self._has_physics = False
 
-
     def zeros_from_example(self, example, size):
         example = np.asarray(example)
-        return torch.zeros((size, *example.shape), dtype=torch.float32, device=self.buffer_device)
+        return torch.zeros(
+            (size, *example.shape), dtype=torch.float32, device=self.buffer_device
+        )
 
     def attach_physics_info(self, dataset):
         if "physics" in dataset and "next_physics" in dataset:
@@ -55,19 +64,23 @@ class Buffer:
             p_example = dataset["physics"][0]
             self._physics = self.zeros_from_example(p_example, n)
             self._next_physics = self.zeros_from_example(p_example, n)
-        
+
             def put(dst, src):
-                t = torch.as_tensor(np.asarray(src, dtype=np.float32), device=self.buffer_device)
+                t = torch.as_tensor(
+                    np.asarray(src, dtype=np.float32), device=self.buffer_device
+                )
                 if t.ndim == 1:
                     t = t.unsqueeze(-1)
                 dst[:n] = t
 
             put(self._physics, dataset["physics"])
             put(self._next_physics, dataset["next_physics"])
-            self._has_physics = True            
+            self._has_physics = True
 
     @classmethod
-    def from_dataset(cls, dataset: dict, *, train_device: str, buffer_device: str = "cpu"):
+    def from_dataset(
+        cls, dataset: dict, *, train_device: str, buffer_device: str = "cpu"
+    ):
         n = int(dataset["observations"].shape[0])
         buf = cls(
             dataset["observations"][0],
@@ -105,7 +118,9 @@ class Buffer:
             raise ValueError(f"dataset length {n} exceeds buffer size {self._size}")
 
         def put(dst, src):
-            t = torch.as_tensor(np.asarray(src, dtype=np.float32), device=self.buffer_device)
+            t = torch.as_tensor(
+                np.asarray(src, dtype=np.float32), device=self.buffer_device
+            )
             if t.ndim == 1:
                 t = t.unsqueeze(-1)
             dst[:n] = t
@@ -119,7 +134,9 @@ class Buffer:
         self._curr_size = n
         self._ptr = 0 if n == self._size else n
 
-    def append(self, observation, action, next_observation, reward, terminated, truncated):
+    def append(
+        self, observation, action, next_observation, reward, terminated, truncated
+    ):
         if self._frozen:
             raise RuntimeError("Cannot append to a frozen dataset buffer")
         if self._has_physics:
@@ -138,12 +155,14 @@ class Buffer:
     def sample(self, batch_size: int = 256):
         if self._curr_size == 0:
             raise RuntimeError("Cannot sample from an empty buffer")
-        idx = torch.randint(low=0, high=self._curr_size, size=(batch_size,), device=self.buffer_device)
+        idx = torch.randint(
+            low=0, high=self._curr_size, size=(batch_size,), device=self.buffer_device
+        )
         terminated = self._terminated[idx].to(self.buffer_device)
         truncated = self._truncated[idx].to(self.buffer_device)
 
-        next_idx = torch.clamp(idx + 1, max=self._curr_size-1)
-        done = (terminated.bool() | truncated.bool())
+        next_idx = torch.clamp(idx + 1, max=self._curr_size - 1)
+        done = terminated.bool() | truncated.bool()
         not_valid = done.squeeze() | ((idx == next_idx).bool())
         next_actions = self._actions[next_idx]
         next_actions[not_valid, :] = 0
@@ -156,7 +175,7 @@ class Buffer:
             "terminated": terminated.to(self.train_device),
             "truncated": truncated.to(self.train_device),
             "done": done.float().to(self.train_device),
-            "next_action_not_valid": not_valid.float().to(self.train_device)
+            "next_action_not_valid": not_valid.float().to(self.train_device),
         }
 
         if self._has_physics:
@@ -167,13 +186,13 @@ class Buffer:
 
     def excellent_sample(self, batch_size):
         assert batch_size <= self._curr_size
-        scores = self._rewards[:self._curr_size, 0]
+        scores = self._rewards[: self._curr_size, 0]
         idx = torch.topk(scores, batch_size, largest=True).indices
 
         return {
             "observations": self._observations[idx].to(self.train_device),
             "actions": self._actions[idx].to(self.train_device),
-            "rewards": self._rewards[idx].to(self.train_device)
+            "rewards": self._rewards[idx].to(self.train_device),
         }
 
 
@@ -251,7 +270,9 @@ def schedule_offline_ratio(
     )
 
 
-def sample_mixed(offline: Buffer, online: Buffer, batch_size: int, offline_ratio: float):
+def sample_mixed(
+    offline: Buffer, online: Buffer, batch_size: int, offline_ratio: float
+):
     """Draw `offline_ratio` of the batch from `offline`, the rest from `online`."""
     ratio = min(max(float(offline_ratio), 0.0), 1.0)
     n_off = int(round(batch_size * ratio))
@@ -273,5 +294,7 @@ def sample_mixed(offline: Buffer, online: Buffer, batch_size: int, offline_ratio
         return batches[0]
 
     out = {k: torch.cat([b[k] for b in batches], dim=0) for k in batches[0]}
-    perm = torch.randperm(out["observations"].shape[0], device=out["observations"].device)
+    perm = torch.randperm(
+        out["observations"].shape[0], device=out["observations"].device
+    )
     return {k: v[perm] for k, v in out.items()}

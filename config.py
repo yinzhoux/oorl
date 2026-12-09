@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
-from dataclasses import make_dataclass
+from dataclasses import make_dataclass, is_dataclass
 import tyro
+import yaml
 
 from algos import (
     awac,
@@ -194,10 +195,48 @@ def make_config_cls(config_cls, algo_name):
 
 
 def parse(config_cls, argv: list[str] | None = None):
-    import argparse
     from algos import ALGO_REGISTERY
+
+    import argparse
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--algo", choices=ALGO_REGISTERY.keys(), default=config_cls().algo.name)
+    parser.add_argument("--algo", choices=ALGO_REGISTERY.keys())
+    parser.add_argument("--config", type=Path)
+
     args, remaining = parser.parse_known_args(argv)
-    config_cls = make_config_cls(config_cls, args.algo)
-    return tyro.cli(config_cls, args=remaining)
+    if args.algo and args.config:
+        raise RuntimeError("--algo and --config in the same time no Supported. Use either.")
+
+    config_from_yaml = {}
+    algo_name = config_cls().algo.name # default value
+    if args.algo:
+        algo_name = args.algo
+    elif args.config:
+        config_from_yaml = yaml.safe_load(args.config.read_text())
+        config_from_yaml = config_from_yaml if config_from_yaml else {}
+        algo_name = config_from_yaml.get("algo", {}).get("name", algo_name)
+
+    config_cls = make_config_cls(config_cls, algo_name)
+    default = overlay(config_cls(), config_from_yaml)
+    
+    return tyro.cli(config_cls, default=default, args=remaining)
+
+
+def overlay(instance, data):
+    valid_keys ={f.name for f in fields(instance)}
+
+    for key, value in data.items():
+        if key not in valid_keys:
+            raise ValueError(f"Unknown config field: {key}.")
+
+        current = getattr(instance, key)
+
+        if is_dataclass(current):
+            if isinstance(value, dict):
+                overlay(current, value)
+            else:
+                raise ValueError(f"Expecting a mapping for {key} but get {value}.")
+        else:
+            setattr(instance, key, value)
+
+    return instance
+        

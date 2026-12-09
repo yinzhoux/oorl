@@ -16,3 +16,5 @@ wandb
 .ogbench/
 .minari/
 .exorl/
+
+local-scripts/

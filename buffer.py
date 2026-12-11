@@ -12,8 +12,6 @@ TRANSITION_KEYS = (
 
 
 class Buffer:
-    """Circular replay. Keys: observations, actions, next_observations, rewards, terminated, truncated."""
-
     def __init__(
         self,
         observation_example: np.ndarray,
@@ -24,16 +22,10 @@ class Buffer:
     ):
         self.buffer_device = buffer_device
         self.train_device = train_device
-
-        def zeros_from_example(example, size):
-            example = np.asarray(example)
-            return torch.zeros(
-                (size, *example.shape), dtype=torch.float32, device=self.buffer_device
-            )
-
-        self._observations = zeros_from_example(observation_example, size)
-        self._next_observations = zeros_from_example(observation_example, size)
-        self._actions = zeros_from_example(action_example, size)
+        
+        self._observations = zero_tensor_from_example(observation_example, size, self.buffer_device)
+        self._next_observations = zero_tensor_from_example(observation_example, size, self.buffer_device)
+        self._actions = zero_tensor_from_example(action_example, size, self.buffer_device)
         self._rewards = torch.zeros(
             (size, 1), dtype=torch.float32, device=self.buffer_device
         )
@@ -44,37 +36,37 @@ class Buffer:
             (size, 1), dtype=torch.float32, device=self.buffer_device
         )
 
+        self.dict_map = {
+            "observations": self._observations,
+            "next_observations": self._next_observations,
+            "actions": self._actions,
+            "rewards": self._rewards,
+            "terminated": self._terminated,
+            "truncated": self._truncated
+        }
+
         self._ptr = 0
         self._curr_size = 0
         self._size = size
         self._frozen = False
         self._has_physics = False
 
-    def zeros_from_example(self, example, size):
-        example = np.asarray(example)
-        return torch.zeros(
-            (size, *example.shape), dtype=torch.float32, device=self.buffer_device
-        )
-
     def attach_physics_info(self, dataset):
         if "physics" in dataset and "next_physics" in dataset:
             n, pdim = dataset["physics"].shape
             assert n == self._size
-
             p_example = dataset["physics"][0]
-            self._physics = self.zeros_from_example(p_example, n)
-            self._next_physics = self.zeros_from_example(p_example, n)
 
-            def put(dst, src):
-                t = torch.as_tensor(
-                    np.asarray(src, dtype=np.float32), device=self.buffer_device
-                )
-                if t.ndim == 1:
-                    t = t.unsqueeze(-1)
-                dst[:n] = t
-
-            put(self._physics, dataset["physics"])
-            put(self._next_physics, dataset["next_physics"])
+            self._physics = zero_tensor_from_example(p_example, n, self.buffer_device)
+            self._next_physics = zero_tensor_from_example(p_example, n, self.buffer_device)
+            self.dict_map["physics"] = self._physics
+            self.dict_map["next_physics"] = self._next_physics
+            self.dict_map["physics"][:n] = to_tensor_and_unsqueeze_last_dim(
+                dataset["physics"], device=self.buffer_device
+            )
+            self.dict_map["next_physics"][:n] = to_tensor_and_unsqueeze_last_dim(
+                dataset["next_physics"][:n], device=self.buffer_device
+            )
             self._has_physics = True
 
     @classmethod
@@ -89,7 +81,15 @@ class Buffer:
             buffer_device=buffer_device,
             train_device=train_device,
         )
-        buf._load_all(dataset)
+
+        for key, tensor in buf.dict_map.items():
+            assert key in dataset, f"dataset do not have field {key}."
+            tensor[:n] = to_tensor_and_unsqueeze_last_dim(
+                dataset[key], device=buffer_device
+                )
+
+        buf._curr_size = n
+        buf._ptr = 0 if n == buf._size else n        
         buf._frozen = True
         return buf
 
@@ -111,28 +111,6 @@ class Buffer:
     def _put_row(self, dst, value, idx):
         t = torch.as_tensor(value, dtype=torch.float32, device=self.buffer_device)
         dst[idx] = t.reshape(dst[idx].shape)
-
-    def _load_all(self, dataset: dict):
-        n = int(dataset["observations"].shape[0])
-        if n > self._size:
-            raise ValueError(f"dataset length {n} exceeds buffer size {self._size}")
-
-        def put(dst, src):
-            t = torch.as_tensor(
-                np.asarray(src, dtype=np.float32), device=self.buffer_device
-            )
-            if t.ndim == 1:
-                t = t.unsqueeze(-1)
-            dst[:n] = t
-
-        put(self._observations, dataset["observations"])
-        put(self._next_observations, dataset["next_observations"])
-        put(self._actions, dataset["actions"])
-        put(self._rewards, dataset["rewards"])
-        put(self._terminated, dataset["terminated"])
-        put(self._truncated, dataset["truncated"])
-        self._curr_size = n
-        self._ptr = 0 if n == self._size else n
 
     def append(
         self, observation, action, next_observation, reward, terminated, truncated
@@ -161,11 +139,16 @@ class Buffer:
         terminated = self._terminated[idx].to(self.buffer_device)
         truncated = self._truncated[idx].to(self.buffer_device)
 
-        next_idx = torch.clamp(idx + 1, max=self._curr_size - 1)
+        next_idx = (idx + 1) % self._size
+        latest_idx = (self._ptr - 1) % self._size
+        
         done = terminated.bool() | truncated.bool()
-        not_valid = done.squeeze() | ((idx == next_idx).bool())
-        next_actions = self._actions[next_idx]
+        not_valid = done.squeeze() | ((idx == latest_idx).bool())
+        safe_next_idx = torch.where(not_valid, idx, next_idx)
+        
+        next_actions = self._actions[safe_next_idx]
         next_actions[not_valid, :] = 0
+        
         batch = {
             "observations": self._observations[idx].to(self.train_device),
             "actions": self._actions[idx].to(self.train_device),
@@ -298,3 +281,17 @@ def sample_mixed(
         out["observations"].shape[0], device=out["observations"].device
     )
     return {k: v[perm] for k, v in out.items()}
+
+def to_tensor_and_unsqueeze_last_dim(data, device):
+    t = torch.as_tensor(
+        np.asarray(data, dtype=np.float32), device=device 
+    )
+    if t.ndim == 1:
+        t = t.unsqueeze(-1)
+    return t
+
+def zero_tensor_from_example(example, size, device):
+    example = np.asarray(example)
+    return torch.zeros(
+        (size, *example.shape), dtype=torch.float32, device=device
+    )

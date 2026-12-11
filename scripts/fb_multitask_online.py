@@ -54,8 +54,8 @@ TASKS = {"walker": ["run", "stand", "walk"]}
 
 def main():
     cfg: FBConfig = parse(FBConfig)
-    assert cfg.train.training_mode is "online", f"This script only support online training."
-    assert cfg.world.suite is "dmcontrol"
+    assert cfg.train.training_mode == "online", f"This script only support online training."
+    assert cfg.world.suite == "dmcontrol"
     algo = choose_algo(cfg.algo.name)
 
     world = World(cfg.world)
@@ -120,6 +120,7 @@ def main():
         desc="fb online train"
     )
 
+    episode_len = 0
     for i in pbar:
         infos = {}
         update_cnt = i + 1
@@ -127,8 +128,11 @@ def main():
         # rollout.
         latent = agent.sample_z(1)[0]
         action = agent.get_rollout_policy(latent=latent)(observation).cpu().numpy()
+        
         next_observation, reward, terminated, \
             truncated, info = world.step(action, store=False)
+        episode_len += 1
+        
         online_buffer.append(
             observation,
             action,
@@ -138,8 +142,12 @@ def main():
             truncated
         )
         done = terminated or truncated
-        if done: observation, info =world.reset()
-        else: observation = next_observation
+        if done: 
+            observation, info =world.reset()
+            infos.update({"rollout/episode_len": episode_len})
+            episode_len = 0
+        else: 
+            observation = next_observation
 
         # sample and update.
         with loop_stats.span("sample"):

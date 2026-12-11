@@ -37,7 +37,6 @@ class AlgoConfig:
     q_agg: str = "mean"  # or "min"
     orth_coeff: float = 0.5  # fb orth loss weight
     reward_temp: float = 1.0  # inference param
-    weight_temperature: float = 0.05
 
     actor_lr: float = 3e-4
     fb_lr: float = 3e-4
@@ -246,8 +245,7 @@ class Agent:
         actions = batch["actions"]
         latents = batch["latents"]
         gc_observations = torch.concat([observations, latents], dim=-1)
-        q_actions = self.actor(gc_observations)
-        # q_actions = self._action(observations, latents)
+        q_actions, log_probs = self.actor(gc_observations)
 
         self.forward(gc_observations, q_actions)
 

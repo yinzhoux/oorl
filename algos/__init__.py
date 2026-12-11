@@ -13,6 +13,7 @@ from . import (
     td3_bc,
     onestep_fb,
     ifb,
+    fb,
 )
 
 ALGO_REGISTERY = {
@@ -28,6 +29,7 @@ ALGO_REGISTERY = {
     "td3_bc": td3_bc,
     "onestep_fb": onestep_fb,
     "ifb": ifb,
+    "fb": fb,
 }
 
 

@@ -2,28 +2,20 @@
 
 from __future__ import annotations
 
-import sys
-from dataclasses import dataclass, field, fields
-from pathlib import Path
-from typing import Any
-from dataclasses import make_dataclass, is_dataclass, asdict
 import tyro
 import yaml
+from typing import Any, Literal
+from pathlib import Path
+from dataclasses import dataclass, field, fields
+from dataclasses import make_dataclass, is_dataclass, asdict
 
 from algos import (
-    awac,
-    bcq,
     choose_algo,
-    cql,
     ddpg,
     iql,
     ooo_iql,
-    recap,
     sac,
-    td3,
-    td3_bc,
     onestep_fb,
-    ifb,
 )
 
 from world import WorldCfg
@@ -64,6 +56,11 @@ class FBTrainCfg:
     save_ckpt: bool = True
     time_sync_cuda: bool = False
     inference_dataset_size: int = 10000
+
+    training_mode: Literal["offline", "online"] = "online"
+    # online mode
+    warmup_steps: int = 10000
+    total_frames: int = 10_000_000
 
 
 @dataclass

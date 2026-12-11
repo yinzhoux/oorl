@@ -71,9 +71,12 @@ class Buffer:
 
     @classmethod
     def from_dataset(
-        cls, dataset: dict, *, train_device: str, buffer_device: str = "cpu"
+        cls, dataset: dict, *, train_device: str, buffer_device: str = "cpu", size: int = None
     ):
-        n = int(dataset["observations"].shape[0])
+        curr_size = int (dataset["observations"].shape[0])
+        n = curr_size if not size else size
+        if size: assert curr_size <= size, f"Given size {size} is smaller than dataset size {curr_size}"
+
         buf = cls(
             dataset["observations"][0],
             dataset["actions"][0],
@@ -84,13 +87,33 @@ class Buffer:
 
         for key, tensor in buf.dict_map.items():
             assert key in dataset, f"dataset do not have field {key}."
-            tensor[:n] = to_tensor_and_unsqueeze_last_dim(
+            tensor[:curr_size] = to_tensor_and_unsqueeze_last_dim(
                 dataset[key], device=buffer_device
                 )
 
-        buf._curr_size = n
-        buf._ptr = 0 if n == buf._size else n        
+        buf._curr_size = curr_size
+        buf._ptr = curr_size % buf._size    
         buf._frozen = True
+        return buf
+
+    @classmethod
+    def from_ckpt(
+        cls, path, *, train_device: str, buffer_device: str = "cpu"
+    ):
+        dataset = torch.load(path, map_location="cpu", weights_only=True)
+        buf = cls.from_dataset(
+            dataset, 
+            train_device=train_device, 
+            buffer_device=buffer_device,
+            size=dataset["size"]
+        )
+
+        if "physics" in dataset and "next_physics" in dataset:
+            buf.attach_physics_info(dataset)
+
+        buf._ptr = dataset["ptr"]
+        buf._curr_size = dataset["curr_size"]
+        buf._frozen = dataset["frozen"]
         return buf
 
     @property
@@ -178,6 +201,20 @@ class Buffer:
             "rewards": self._rewards[idx].to(self.train_device),
         }
 
+    def save(self, path):
+        """
+        Save buffer to file, zero data included.
+        """
+        data = self.dict_map.copy() # not modify the original buffer.
+        data.update({
+            "ptr": self._ptr,
+            "curr_size": self._curr_size,
+            "size": self._size,
+            "frozen": self._frozen,
+            "has_physics": self._has_physics
+        })
+
+        torch.save(data, path)
 
 def resolve_offline_ratio(
     mode: str,
@@ -219,7 +256,6 @@ def resolve_offline_ratio(
         )
     return min(max(ratio, 0.0), 1.0)
 
-
 def schedule_offline_ratio(
     train_cfg,
     offline: Buffer,
@@ -251,7 +287,6 @@ def schedule_offline_ratio(
         ratio_start=float(getattr(train_cfg, "offline_ratio_start", 1.0)),
         ratio_end=float(getattr(train_cfg, "offline_ratio_end", 0.5)),
     )
-
 
 def sample_mixed(
     offline: Buffer, online: Buffer, batch_size: int, offline_ratio: float

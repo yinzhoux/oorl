@@ -197,6 +197,10 @@ def main():
     path = Path(run.dir) / "ckpt_final.pt"
     agent.save(path, cfg.train.total_frames)
 
+    if cfg.train.save_final_buffer:
+        path = Path(run.dir) / "buffer_final.pt"
+        online_buffer.save(path=path)
+
     run.finish()
 
 

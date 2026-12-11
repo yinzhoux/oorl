@@ -54,6 +54,7 @@ class FBTrainCfg:
     eval_freq: int = 10_000
     eval_episodes: int = 10
     save_ckpt: bool = True
+    save_final_buffer: bool = False
     time_sync_cuda: bool = False
     inference_dataset_size: int = 10000
 

@@ -7,7 +7,7 @@ from algos import choose_algo, make_agent
 from buffer import Buffer, sample_mixed, schedule_offline_ratio
 from config import O2OConfig, parse
 from train_utils import TimeStats, as_log_dict, init_wandb
-from world import World
+from envs.world import World
 
 
 def main():

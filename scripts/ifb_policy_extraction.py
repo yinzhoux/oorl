@@ -7,7 +7,7 @@ import tqdm
 from algos import choose_algo, make_agent
 from config import FBConfig, parse
 from train_utils import TimeStats, as_log_dict, init_wandb
-from world import World
+from envs.world import World
 
 
 def reward_relabel(cfg, task_name, world):

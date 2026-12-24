@@ -18,7 +18,7 @@ from algos import (
     onestep_fb,
 )
 
-from world import WorldCfg
+from envs.world import WorldCfg
 
 
 # wandb/swanlab config

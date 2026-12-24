@@ -20,3 +20,4 @@ wandb
 local-scripts/
 
 configs/
+tests/

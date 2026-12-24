@@ -9,7 +9,7 @@ from algos import choose_algo, iql, make_agent, ooo_iql
 from buffer import Buffer, sample_mixed, schedule_offline_ratio
 from config import OOOConfig, parse
 from train_utils import TimeStats, as_log_dict, init_wandb, remap_eval_prefix
-from world import World
+from envs.world import World
 
 
 def main():

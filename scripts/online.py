@@ -5,7 +5,7 @@ import tqdm
 from algos import choose_algo, make_agent
 from config import OnlineConfig, parse
 from train_utils import as_log_dict, init_wandb
-from world import World
+from envs.world import World
 
 
 def main():

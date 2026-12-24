@@ -44,7 +44,6 @@ class AlgoConfig:
     orth_coeff: float = 0.5  # fb orth loss weight
     reward_temp: float = 1.0  # inference param
     expectile_f: float = 0.5
-    weight_temperature: float = 0.05
     backward_final_norm: bool = False
 
     actor_lr: float = 3e-4

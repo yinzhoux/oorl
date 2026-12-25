@@ -12,7 +12,7 @@ from .utils import canonicalize, env_reset, env_step
 @dataclass
 class WorldCfg:
     # fields will be overriden by main script.
-    suite: str = "minari"  # ogbench | minari | gym | dmcontrol
+    suite: str = "minari"  # ogbench | minari | gym | dmcontrol | humanenv
     task_name: str = "mujoco/halfcheetah/medium-v0"
     dataset_dir: str = "./.ogbench"
 
@@ -23,7 +23,13 @@ class WorldCfg:
     exorl_agent: str = "rnd"  # rnd, proto
     exorl_num_episodes: int = 2
 
-    max_episode_steps: int = 1000  # gym only
+    # used when `suite == humanenv`
+    hdf5_dataset_dir: str = "./.humanenv_dataset/data"
+    hdf5_dataset_name: str = "buffer_inference_500000.hdf5"  # empty for online
+    human_task: str = "reward_free"
+    human_max_episode_steps: int = 300
+
+    max_episode_steps: int = 1000  # gym and humanenv
     buffer_size: int = 1000000  # gym / online circular buffer
 
     train_device: str = "cuda"

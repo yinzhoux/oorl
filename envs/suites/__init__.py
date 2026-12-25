@@ -1,10 +1,12 @@
 from .dmcontrol import DMControlSuite
 from .gym import GymSuite
+from .humanenv import HumanenvSuite
 from .minari import MinariSuite
 from .ogbench import OGBenchSuite
 
 SUITES = {
     "gym": GymSuite,
+    "humanenv": HumanenvSuite,
     "minari": MinariSuite,
     "ogbench": OGBenchSuite,
     "dmcontrol": DMControlSuite,

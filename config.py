@@ -91,12 +91,29 @@ class O2OTrainCfg:
     eval_episodes: int = 10
     time_sync_cuda: bool = False
 
-
+@dataclass
+class HumanoidTrainCfg:
+    updates: int = 1_000_000
+    batch_size: int = 256
+    log_freq: int = 50
+    eval_freq: int = 10_000
+    eval_episodes: int = 10
+    time_sync_cuda: bool = False
 # ============================
 
 
 # world/env config
 # ============================
+def _humanoid_world() -> WorldCfg:
+    return WorldCfg(
+        suite="humanenv",
+        human_task="reward_free",
+        human_max_episode_steps=300,
+        train_device="cuda",
+        buffer_device="cuda",
+        state_normalization=True
+    )
+
 def _offline_world() -> WorldCfg:
     return WorldCfg(
         suite="minari",
@@ -190,6 +207,13 @@ class OOOConfig:
     train: O2OTrainCfg = field(default_factory=O2OTrainCfg)
     wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="ooo"))
     algo: Any = field(default_factory=ooo_iql.AlgoConfig)
+
+@dataclass
+class HumanoidConfig:
+    world: WorldCfg = field(default_factory=_humanoid_world)
+    train: HumanoidTrainCfg = field(default_factory=HumanoidTrainCfg)
+    wandb: WandbCfg = field(default_factory=lambda: WandbCfg(group="ooo"))
+    algo: Any = field(default_factory=onestep_fb.AlgoConfig)
 
 
 # ============================

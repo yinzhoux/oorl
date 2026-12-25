@@ -16,6 +16,7 @@ wandb
 .ogbench/
 .minari/
 .exorl/
+.humanenv_dataset/
 
 local-scripts/
 

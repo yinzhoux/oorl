@@ -1,7 +1,6 @@
 # OORL
 
-A modular reinforcement learning codebase for offline, online,
-offline-to-online, and forward-backward RL.
+A modular reinforcement learning codebase for RL(offline/online/offline2online/structured-representation-based).
 
 ## Installation
 
@@ -12,7 +11,7 @@ uv pip install -r requirements.txt
 
 ## Training
 
-Run all commands from the project root.
+Run all commands from the project root. **Not all algorithm supports all scripts**.
 
 | Training mode | Entry point |
 |---|---|
